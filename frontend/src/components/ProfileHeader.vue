@@ -62,7 +62,7 @@
             <small>{{ profile.family?.family_name || 'Family account' }}</small>
           </span>
         </RouterLink>
-        <a class="account-sign-out" href="/logout">Sign out</a>
+        <button class="account-sign-out" type="button" @click="signOut">Sign out</button>
       </div>
 
       <div class="account-mobile-header">
@@ -87,9 +87,11 @@
 
 <script setup>
 import BrandLockup from './BrandLockup.vue'
+import { useSignOut } from '../composables/useSignOut.js'
 import { useTheme } from '../composables/useTheme.js'
 
 const { isDark, toggleTheme } = useTheme()
+const { signOut } = useSignOut()
 
 const { profile, active } = defineProps({
   profile: {

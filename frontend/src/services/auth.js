@@ -1,3 +1,5 @@
+import { clearAccount } from '../composables/useAccount.js'
+
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 const TOKEN_STORAGE_KEY = 'kids-tp-token'
 const API_READ_CACHE_TTL_MS = 15_000
@@ -19,6 +21,7 @@ export function getAuthToken() {
 export function clearAuthToken() {
   localStorage.removeItem(TOKEN_STORAGE_KEY)
   sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+  clearAccount()
   clearApiReadCache()
 
   if (typeof window !== 'undefined') {

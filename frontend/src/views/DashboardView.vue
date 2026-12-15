@@ -275,12 +275,12 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAccount } from '../composables/useAccount.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
   clearAuthToken,
   fetchChildren,
-  getCurrentUser,
 } from '../services/auth.js'
 
 const avatarOptions = [
@@ -296,6 +296,7 @@ const avatarIcons = Object.fromEntries(
 )
 
 const router = useRouter()
+const { account } = useAccount()
 const profile = ref(null)
 const children = ref([])
 const isLoading = ref(true)
@@ -387,18 +388,16 @@ async function loadDashboard({ background = false } = {}) {
   }
 
   loadError.value = ''
+  profile.value = account.value
 
   try {
-    const [userResult, childrenResult] = await Promise.all([
-      getCurrentUser({ bypassCache: background }),
-      fetchChildren({ bypassCache: background }),
-    ])
+    const childrenResult = await fetchChildren({ bypassCache: background })
 
     if (!Array.isArray(childrenResult.children)) {
       throw new Error('The API returned an invalid children list.')
     }
 
-    profile.value = userResult
+    profile.value = account.value
     children.value = childrenResult.children
   } catch (error) {
     if (await handleExpiredSession(error)) {

@@ -30,6 +30,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTheme as useVuetifyTheme } from 'vuetify'
 import ProfileHeader from './components/ProfileHeader.vue'
+import { setAccount, useAccount } from './composables/useAccount.js'
 import { useTheme } from './composables/useTheme.js'
 import { ApiError, clearAuthToken, getCurrentUser } from './services/auth.js'
 
@@ -41,6 +42,7 @@ const { theme } = useTheme()
 watch(theme, (value) => {
   vuetifyTheme.global.name.value = value === 'dark' ? 'kidsTpDark' : 'kidsTpLight'
 }, { immediate: true })
+const { account } = useAccount()
 const profile = ref(null)
 const profileError = ref('')
 const viewCacheVersion = ref(0)
@@ -59,6 +61,7 @@ let profileRequest = 0
 
 function updateHeaderProfile(event) {
   if (event.detail) {
+    setAccount(event.detail)
     profile.value = event.detail
   }
 }
@@ -85,9 +88,16 @@ watch(showAccountHeader, async (shouldShow) => {
     return
   }
 
+  if (account.value) {
+    profile.value = account.value
+    return
+  }
+
   try {
     const user = await getCurrentUser()
-    if (request === profileRequest) profile.value = user
+    if (request !== profileRequest) return
+    setAccount(user)
+    profile.value = user
   } catch (error) {
     if (request !== profileRequest) return
     if (error instanceof ApiError && error.status === 401) {

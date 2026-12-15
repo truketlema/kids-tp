@@ -37,6 +37,20 @@
           </label>
 
           <label class="field">
+            <span>Username (optional)</span>
+            <input
+              v-model.trim="form.username"
+              name="username"
+              autocomplete="username"
+              placeholder="Choose a username"
+              minlength="3"
+              maxlength="50"
+              pattern="[A-Za-z0-9_-]+"
+              title="Letters, numbers, dashes, and underscores only"
+            />
+          </label>
+
+          <label class="field">
             <span>Email address *</span>
             <input
               v-model.trim="form.email"
@@ -280,6 +294,7 @@ const filteredCountries = computed(() => {
 
 const form = reactive({
   parentName: '',
+  username: '',
   email: '',
   phone: '',
   password: '',
@@ -346,6 +361,11 @@ async function submitForm() {
       password: form.password,
       password_confirmation: form.passwordConfirmation,
     }
+
+    if (form.username) {
+      registrationPayload.username = form.username
+    }
+
     const result = isInvitation.value
       ? await acceptFamilyInvitation({ ...registrationPayload, token: invitationToken })
       : await registerAccount({

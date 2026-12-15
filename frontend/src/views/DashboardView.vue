@@ -391,7 +391,7 @@ async function loadDashboard({ background = false } = {}) {
   profile.value = account.value
 
   try {
-    const childrenResult = await fetchChildren({ bypassCache: background })
+    const childrenResult = await fetchChildren()
 
     if (!Array.isArray(childrenResult.children)) {
       throw new Error('The API returned an invalid children list.')

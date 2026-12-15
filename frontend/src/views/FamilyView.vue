@@ -312,12 +312,12 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ensureAccount } from '../composables/useAccount.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
   clearAuthToken,
   fetchChildren,
-  getCurrentUser,
   inviteParent,
   updateChildAllocation,
   updateFamily,
@@ -504,7 +504,11 @@ async function saveFamilySetting(field) {
 
   try {
     const result = await updateFamily({ [field]: familyDraft[field] })
-    profile.value = { ...profile.value, family: result.family }
+    profile.value = {
+      ...profile.value,
+      family: { ...profile.value?.family, ...result.family },
+    }
+    window.dispatchEvent(new CustomEvent('profile-updated', { detail: profile.value }))
     editingFamilyName.value = false
     editingFamilyField.value = ''
     notice.value = result.message
@@ -554,8 +558,8 @@ async function loadFamily({ background = false } = {}) {
 
   try {
     const [userResult, childrenResult] = await Promise.all([
-      getCurrentUser({ bypassCache: background }),
-      fetchChildren({ bypassCache: background }),
+      ensureAccount(),
+      fetchChildren(),
     ])
 
     if (!Array.isArray(childrenResult.children)) {

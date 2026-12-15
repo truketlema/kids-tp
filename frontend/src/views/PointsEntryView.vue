@@ -168,8 +168,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ensureAccount } from '../composables/useAccount.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
-import { addLedgerEntry, ApiError, clearAuthToken, fetchCategories, fetchChildLedger, getCurrentUser } from '../services/auth.js'
+import { addLedgerEntry, ApiError, clearAuthToken, fetchCategories, fetchChildLedger } from '../services/auth.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -270,9 +271,9 @@ async function loadData({ background = false } = {}) {
   loadError.value = ''
   try {
     const [user, categoryResult, childResult] = await Promise.all([
-      getCurrentUser({ bypassCache: background }),
-      fetchCategories({ bypassCache: background }),
-      fetchChildLedger(childId.value, { bypassCache: background }),
+      ensureAccount(),
+      fetchCategories(),
+      fetchChildLedger(childId.value),
     ])
     categories.value = categoryResult.categories
     profile.value = user

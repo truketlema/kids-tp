@@ -365,6 +365,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ensureAccount } from '../composables/useAccount.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import { useSignOut } from '../composables/useSignOut.js'
 import {
@@ -375,7 +376,6 @@ import {
   fetchChildren,
   fetchNotificationPreferences,
   fetchNotifications,
-  getCurrentUser,
   markAllNotificationsRead,
   markNotificationRead,
   updateNotificationPreferences,
@@ -767,8 +767,8 @@ async function loadProfile({ background = false } = {}) {
 
   try {
     const [userResult, childrenResult] = await Promise.all([
-      getCurrentUser({ bypassCache: background }),
-      fetchChildren({ bypassCache: background }),
+      ensureAccount(),
+      fetchChildren(),
     ])
 
     if (!Array.isArray(childrenResult.children)) {

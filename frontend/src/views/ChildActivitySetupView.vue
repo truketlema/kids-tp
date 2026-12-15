@@ -209,6 +209,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import '../assets/styles/child-activity-setup.css'
+import { ensureAccount } from '../composables/useAccount.js'
 import {
   ApiError,
   addChild,
@@ -216,7 +217,6 @@ import {
   clearAuthToken,
   fetchCategories,
   getAuthToken,
-  getCurrentUser,
   removeChild,
 } from '../services/auth.js'
 
@@ -376,7 +376,7 @@ async function loadSetup() {
     }
 
     const [userResult, categoryResult] = await Promise.all([
-      getCurrentUser(),
+      ensureAccount(),
       fetchCategories(),
     ])
 

@@ -228,12 +228,12 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ensureAccount } from '../composables/useAccount.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
   clearAuthToken,
   fetchChildLedger,
-  getCurrentUser,
   removeChild,
   updateChild,
 } from '../services/auth.js'
@@ -452,8 +452,8 @@ async function loadChildProfile({ background = false } = {}) {
 
   try {
     const [userResult, ledgerResult] = await Promise.all([
-      getCurrentUser({ bypassCache: background }),
-      fetchChildLedger(route.params.childId, { bypassCache: background }),
+      ensureAccount(),
+      fetchChildLedger(route.params.childId),
     ])
 
     if (!ledgerResult.child) {

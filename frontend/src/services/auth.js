@@ -1,10 +1,11 @@
-import { clearAccount } from '../composables/useAccount.js'
+import { clearAccount, setAccount } from '../composables/useAccount.js'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 const TOKEN_STORAGE_KEY = 'kids-tp-token'
 const API_READ_CACHE_TTL_MS = 15_000
 const apiReadCache = new Map()
 let apiReadCacheVersion = 0
+let currentUserRequest = null
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -21,6 +22,7 @@ export function getAuthToken() {
 export function clearAuthToken() {
   localStorage.removeItem(TOKEN_STORAGE_KEY)
   sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+  currentUserRequest = null
   clearAccount()
   clearApiReadCache()
 
@@ -173,7 +175,30 @@ export function loginAccount(payload, remember = false) {
 }
 
 export function getCurrentUser({ bypassCache = false } = {}) {
-  return request('/user', { authenticated: true, bypassCache })
+  if (!bypassCache && currentUserRequest) {
+    return currentUserRequest
+  }
+
+  const token = getAuthToken()
+  const pending = request('/user', { authenticated: true, bypassCache })
+    .then((user) => {
+      if (getAuthToken() === token) {
+        setAccount(user)
+      }
+
+      return user
+    })
+    .finally(() => {
+      if (currentUserRequest === pending) {
+        currentUserRequest = null
+      }
+    })
+
+  if (!bypassCache) {
+    currentUserRequest = pending
+  }
+
+  return pending
 }
 
 export function updateProfile(payload) {

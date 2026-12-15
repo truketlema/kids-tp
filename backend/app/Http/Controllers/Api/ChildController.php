@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Child;
+use App\Services\FamilyActivityResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use InvalidArgumentException;
 
 class ChildController extends Controller
 {
@@ -27,13 +30,16 @@ class ChildController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, FamilyActivityResolver $activities): JsonResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'date_of_birth' => ['required', 'date', 'before_or_equal:today'],
             'avatar' => ['nullable', 'string', Rule::in(Child::AVATARS)],
             'monthly_savings_goal' => ['sometimes', 'required', 'integer', 'between:1,2147483647'],
+            'activities' => ['sometimes', 'array', 'min:1'],
+            'activities.*.id' => ['required', 'integer'],
+            'activities.*.tp_override' => ['required', 'integer', 'between:1,4294967295'],
         ]);
 
         $family = $request->user()->family;
@@ -44,11 +50,33 @@ class ChildController extends Controller
             ], 409);
         }
 
-        $child = $family->children()->create($validated);
+        $assignments = $validated['activities'] ?? null;
+        unset($validated['activities']);
+
+        try {
+            $child = DB::transaction(function () use ($family, $validated, $assignments, $activities, $request) {
+                $child = $family->children()->create($validated);
+
+                if ($assignments !== null) {
+                    $activities->assignMany(
+                        $family,
+                        $child,
+                        $request->user(),
+                        $assignments,
+                    );
+                }
+
+                return $child;
+            });
+        } catch (InvalidArgumentException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 404);
+        }
 
         return response()->json([
             'message' => 'Child added successfully.',
-            'child' => $child,
+            'child' => $child->fresh(),
         ], 201);
     }
 

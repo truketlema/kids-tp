@@ -210,14 +210,13 @@ import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import '../assets/styles/child-activity-setup.css'
 import { ensureAccount } from '../composables/useAccount.js'
+import { markNewChildProfile, upsertChild } from '../composables/useChildren.js'
 import {
   ApiError,
   addChild,
-  assignChildActivity,
   clearAuthToken,
   fetchCategories,
   getAuthToken,
-  removeChild,
 } from '../services/auth.js'
 
 const router = useRouter()
@@ -440,24 +439,24 @@ async function completeSetup() {
   }
 
   isCompleting.value = true
-  let createdChild = null
 
   try {
-    const childResult = await addChild(childDraft.value)
-    createdChild = childResult.child
+    const childResult = await addChild({
+      ...childDraft.value,
+      activities: pendingActivities.map((activity) => ({
+        id: activity.id,
+        tp_override: activityTpValue(activity),
+      })),
+    })
+    const createdChild = childResult.child
     if (!createdChild) {
       throw new Error('The API did not return the new child.')
     }
 
     child.value = createdChild
-
-    for (const activity of pendingActivities) {
-      await assignChildActivity(createdChild.id, activity.id, {
-        tp_override: activityTpValue(activity),
-      })
-      assignedActivityIds.value = [...assignedActivityIds.value, String(activity.id)]
-    }
-
+    assignedActivityIds.value = pendingActivities.map((activity) => String(activity.id))
+    upsertChild(createdChild)
+    markNewChildProfile(createdChild)
     sessionStorage.removeItem('kids-tp:child-setup-draft')
     allowRouteLeave = true
     await router.replace({
@@ -465,21 +464,6 @@ async function completeSetup() {
       params: { childId: createdChild.id },
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to save child activities.'
-    let cleanupMessage = ''
-
-    if (createdChild) {
-      try {
-        await removeChild(createdChild.id)
-        child.value = { ...childDraft.value }
-        assignedActivityIds.value = []
-      } catch (cleanupError) {
-        cleanupMessage = cleanupError instanceof Error
-          ? cleanupError.message
-          : 'Unable to remove the unfinished child profile.'
-      }
-    }
-
     if (error instanceof ApiError && error.status === 401) {
       allowRouteLeave = true
       clearAuthToken()
@@ -487,9 +471,7 @@ async function completeSetup() {
       return
     }
 
-    saveError.value = cleanupMessage
-      ? `${message} The unfinished child could not be removed: ${cleanupMessage}`
-      : message
+    saveError.value = error instanceof Error ? error.message : 'Unable to save child activities.'
   } finally {
     isCompleting.value = false
   }

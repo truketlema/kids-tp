@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Commitment;
-use App\Models\Family;
+use App\Services\FamilyActivityResolver;
 use App\Services\FamilyNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -226,8 +226,11 @@ class CategoryController extends Controller
         ]);
     }
 
-    public function storeActivity(Request $request, int $categoryId): JsonResponse
-    {
+    public function storeActivity(
+        Request $request,
+        int $categoryId,
+        FamilyActivityResolver $activities,
+    ): JsonResponse {
         $family = $request->user()->family;
 
         if (! $family) {
@@ -263,8 +266,8 @@ class CategoryController extends Controller
             ], 404);
         }
 
-        $activity = DB::transaction(function () use ($category, $family, $validated) {
-            $familyCategory = $this->familyCategory($category, $family);
+        $activity = DB::transaction(function () use ($category, $family, $validated, $activities) {
+            $familyCategory = $activities->familyCategory($category, $family);
             $childIds = $validated['child_ids'] ?? [];
             unset($validated['child_ids']);
 
@@ -285,8 +288,12 @@ class CategoryController extends Controller
         ], 201);
     }
 
-    public function updateActivity(Request $request, int $activityId): JsonResponse
-    {
+    public function updateActivity(
+        Request $request,
+        int $activityId,
+        FamilyActivityResolver $activities,
+    ): JsonResponse {
+
         $family = $request->user()->family;
 
         if (! $family) {
@@ -347,14 +354,14 @@ class CategoryController extends Controller
             ], 422);
         }
 
-        $activity = DB::transaction(function () use ($activityId, $family, $validated) {
+        $activity = DB::transaction(function () use ($activityId, $family, $validated, $activities) {
             $source = Commitment::query()->with('category')->find($activityId);
 
             if (! $source) {
                 return null;
             }
 
-            $activity = $this->familyActivity($source, $family);
+            $activity = $activities->familyActivity($source, $family);
 
             if (! $activity) {
                 return null;
@@ -386,8 +393,12 @@ class CategoryController extends Controller
         ]);
     }
 
-    public function assignChildActivity(Request $request, int $childId, int $activityId): JsonResponse
-    {
+    public function assignChildActivity(
+        Request $request,
+        int $childId,
+        int $activityId,
+        FamilyActivityResolver $activities,
+    ): JsonResponse {
         $family = $request->user()->family;
 
         if (! $family) {
@@ -408,42 +419,17 @@ class CategoryController extends Controller
             'tp_override' => ['required', 'integer', 'between:1,4294967295'],
         ]);
 
-        $result = DB::transaction(function () use ($activityId, $child, $family, $request, $validated) {
-            $source = Commitment::query()
-                ->with('category')
-                ->lockForUpdate()
-                ->find($activityId);
-
-            if (! $source) {
-                return null;
-            }
-
-            $activity = $this->familyActivity($source, $family);
-
-            if (! $activity) {
-                return null;
-            }
-
-            $wasAssigned = $child->commitments()->whereKey($activity->id)->exists();
-            $child->commitments()->syncWithoutDetaching([
-                $activity->id => ['tp_override' => $validated['tp_override']],
-            ]);
-
-            if (! $wasAssigned) {
-                app(FamilyNotificationService::class)->notifyOtherParents(
-                    $family,
-                    $request->user(),
-                    'activity_assignment_changed',
-                    'A child activity was assigned',
-                    $request->user()->name.' assigned '.$activity->title.' to '.$child->name.'.',
-                    ['child_id' => $child->id, 'activity_id' => $activity->id],
-                );
-            }
-
-            return ['activity' => $activity];
-        });
-
-        if (! $result) {
+        try {
+            $result = $activities->assignMany(
+                $family,
+                $child,
+                $request->user(),
+                [[
+                    'id' => $activityId,
+                    'tp_override' => $validated['tp_override'],
+                ]],
+            )[0];
+        } catch (\InvalidArgumentException) {
             return response()->json([
                 'message' => 'This activity was not found in your family.',
             ], 404);
@@ -453,7 +439,7 @@ class CategoryController extends Controller
             'message' => 'Activity assigned successfully.',
             'child_id' => $child->id,
             'activity_id' => $result['activity']->id,
-            'tp_override' => (int) $validated['tp_override'],
+            'tp_override' => (int) $result['tp_override'],
         ], 201);
     }
 
@@ -560,67 +546,4 @@ class CategoryController extends Controller
         ]);
     }
 
-    private function familyCategory(Category $category, Family $family): Category
-    {
-        if ($category->family_id === $family->id) {
-            return $category;
-        }
-
-        $familyCategory = $family->categories()
-            ->where('name', $category->name)
-            ->first();
-
-        if ($familyCategory) {
-            return $familyCategory;
-        }
-
-        $familyCategory = $family->categories()->create([
-            'name' => $category->name,
-            'description' => $category->description,
-            'icon' => $category->icon,
-        ]);
-
-        $category->commitments()
-            ->orderBy('id')
-            ->get()
-            ->each(function (Commitment $sourceActivity) use ($familyCategory, $family) {
-                $familyCategory->commitments()->create([
-                    'family_id' => $family->id,
-                    'source_commitment_id' => $sourceActivity->id,
-                    'title' => $sourceActivity->title,
-                    'description' => $sourceActivity->description,
-                    'weight_multiplier' => $sourceActivity->weight_multiplier,
-                    'default_tp' => $sourceActivity->default_tp,
-                    'suggested_deduction' => $sourceActivity->suggested_deduction,
-                ]);
-            });
-
-        return $familyCategory;
-    }
-
-    private function familyActivity(Commitment $source, Family $family): ?Commitment
-    {
-        if ($source->family_id === $family->id) {
-            return $source;
-        }
-
-        if ($source->family_id !== null || ! $source->category || $source->category->family_id !== null) {
-            return null;
-        }
-
-        $familyCategory = $this->familyCategory($source->category, $family);
-
-        return $familyCategory->commitments()
-            ->where('source_commitment_id', $source->id)
-            ->first()
-            ?? $familyCategory->commitments()->create([
-                'family_id' => $family->id,
-                'source_commitment_id' => $source->id,
-                'title' => $source->title,
-                'description' => $source->description,
-                'weight_multiplier' => $source->weight_multiplier,
-                'default_tp' => $source->default_tp,
-                'suggested_deduction' => $source->suggested_deduction,
-            ]);
-    }
 }

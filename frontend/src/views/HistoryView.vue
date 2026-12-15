@@ -69,6 +69,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageActivation } from '../composables/usePageActivation.js'
+import { setChildren } from '../composables/useChildren.js'
 import {
   ApiError,
   clearAuthToken,
@@ -139,6 +140,7 @@ async function loadHistory({ background = false } = {}) {
       fetchChildren(),
     ])
     entries.value = result.ledger
+    setChildren(childData.children)
     children.value = childData.children
     historyLoaded = true
   } catch (error) {

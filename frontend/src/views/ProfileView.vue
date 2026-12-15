@@ -366,6 +366,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ensureAccount } from '../composables/useAccount.js'
+import { setChildren } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import { useSignOut } from '../composables/useSignOut.js'
 import {
@@ -776,6 +777,7 @@ async function loadProfile({ background = false } = {}) {
     }
 
     profile.value = userResult
+    setChildren(childrenResult.children)
     children.value = childrenResult.children
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {

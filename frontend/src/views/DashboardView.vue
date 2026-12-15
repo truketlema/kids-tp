@@ -275,7 +275,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useAccount } from '../composables/useAccount.js'
+import { takeNewFamilyDashboard, useAccount } from '../composables/useAccount.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
@@ -389,6 +389,12 @@ async function loadDashboard({ background = false } = {}) {
 
   loadError.value = ''
   profile.value = account.value
+
+  if (takeNewFamilyDashboard()) {
+    children.value = []
+    isLoading.value = false
+    return
+  }
 
   try {
     const childrenResult = await fetchChildren()

@@ -228,7 +228,7 @@ import {
 } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PublicHeader from '../components/PublicHeader.vue'
-import { setAccount } from '../composables/useAccount.js'
+import { markNewFamilyDashboard, setAccount } from '../composables/useAccount.js'
 import {
   getCountries,
   getCountryCallingCode,
@@ -356,6 +356,9 @@ async function submitForm() {
 
     status.value = result.message
     setAccount(result.user?.family ? result.user : { ...result.user, family: result.family })
+    if (!isInvitation.value) {
+      markNewFamilyDashboard()
+    }
     await router.replace({ name: 'dashboard' })
   } catch (error) {
     status.value = error instanceof Error

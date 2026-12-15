@@ -65,6 +65,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->whereNumber('childId');
     Route::post('/children/{childId}/ledger', [LedgerController::class, 'store'])
         ->whereNumber('childId');
+    Route::post('/children/{childId}/ledger/batch', [LedgerController::class, 'storeBatch'])
+        ->whereNumber('childId');
     Route::patch('/children/{childId}', [ChildController::class, 'update'])->whereNumber('childId');
     Route::delete('/children/{childId}', [ChildController::class, 'destroy'])->whereNumber('childId');
     Route::patch('/children/{childId}/allocation', [ChildController::class, 'updateAllocation'])

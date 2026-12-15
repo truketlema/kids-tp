@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { getCurrentUser } from '../services/auth.js'
 
 const account = ref(null)
+let newFamilyDashboard = false
 
 function hasFamilyDetails(user) {
   const family = user?.family
@@ -20,6 +21,17 @@ export function setAccount(user) {
 
 export function clearAccount() {
   account.value = null
+  newFamilyDashboard = false
+}
+
+export function markNewFamilyDashboard() {
+  newFamilyDashboard = true
+}
+
+export function takeNewFamilyDashboard() {
+  const pending = newFamilyDashboard
+  newFamilyDashboard = false
+  return pending
 }
 
 export async function ensureAccount() {

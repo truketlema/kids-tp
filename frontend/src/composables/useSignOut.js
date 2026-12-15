@@ -4,10 +4,11 @@ import { clearAuthToken } from '../services/auth.js'
 export function useSignOut() {
   const router = useRouter()
 
-  function signOut() {
-    clearAuthToken()
+  async function signOut() {
     sessionStorage.removeItem('kids-tp:child-setup-draft')
-    return router.replace({ name: 'home' })
+    // Leave auth pages first so KeepAlive remount does not reactivate them.
+    await router.replace({ name: 'home' })
+    clearAuthToken()
   }
 
   return { signOut }

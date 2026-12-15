@@ -47,6 +47,13 @@ const profile = ref(null)
 const profileError = ref('')
 const viewCacheVersion = ref(0)
 const showAccountHeader = computed(() => route.meta.requiresAuth)
+
+watch(account, (user) => {
+  if (showAccountHeader.value && user) {
+    profile.value = user
+  }
+})
+
 const activeNav = computed(() => ({
   dashboard: 'dashboard',
   family: 'family',

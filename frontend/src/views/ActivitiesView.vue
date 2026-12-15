@@ -687,7 +687,6 @@ import {
   deleteCategory as deleteCategoryRequest,
   fetchCategories,
   fetchChildren,
-  getCurrentUser,
   updateActivity,
   updateChildActivityTp,
 } from '../services/auth.js'
@@ -708,7 +707,6 @@ const categoryIconOptions = [
 ]
 const router = useRouter()
 const route = useRoute()
-const profile = ref(null)
 const categories = ref([])
 const familyChildren = ref([])
 const expandedCategoryIds = ref([])
@@ -1257,8 +1255,10 @@ async function refreshCategory(categoryName) {
   }
 }
 
+let activitiesLoaded = false
+
 async function loadActivities(showLoading = true, background = false) {
-  const hasExistingData = Boolean(profile.value)
+  const hasExistingData = activitiesLoaded
 
   if (showLoading) {
     isLoading.value = true
@@ -1266,10 +1266,9 @@ async function loadActivities(showLoading = true, background = false) {
   loadError.value = ''
 
   try {
-    const [userResult, categoryResult, childrenResult] = await Promise.all([
-      getCurrentUser({ bypassCache: background }),
-      fetchCategories({ bypassCache: background }),
-      fetchChildren({ bypassCache: background }),
+    const [categoryResult, childrenResult] = await Promise.all([
+      fetchCategories(),
+      fetchChildren(),
     ])
 
     if (!Array.isArray(categoryResult.categories)) {
@@ -1286,10 +1285,10 @@ async function loadActivities(showLoading = true, background = false) {
       }
     }
 
-    profile.value = userResult
     categories.value = categoryResult.categories
     familyChildren.value = childrenResult.children
     expandedCategoryIds.value = []
+    activitiesLoaded = true
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       clearAuthToken()

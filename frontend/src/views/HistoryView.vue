@@ -74,12 +74,10 @@ import {
   clearAuthToken,
   fetchChildren,
   fetchFamilyLedger,
-  getCurrentUser,
 } from '../services/auth.js'
 
 const route = useRoute()
 const router = useRouter()
-const profile = ref(null)
 const children = ref([])
 const entries = ref([])
 const isLoading = ref(true)
@@ -125,8 +123,10 @@ function formatDate(value) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
+let historyLoaded = false
+
 async function loadHistory({ background = false } = {}) {
-  const hasExistingData = Boolean(profile.value)
+  const hasExistingData = historyLoaded
 
   if (!background || !hasExistingData) {
     isLoading.value = true
@@ -134,14 +134,13 @@ async function loadHistory({ background = false } = {}) {
 
   loadError.value = ''
   try {
-    const [user, result, childData] = await Promise.all([
-      getCurrentUser({ bypassCache: background }),
-      fetchFamilyLedger({ childId: route.query.child_id }, { bypassCache: background }),
-      fetchChildren({ bypassCache: background }),
+    const [result, childData] = await Promise.all([
+      fetchFamilyLedger({ childId: route.query.child_id }),
+      fetchChildren(),
     ])
-    profile.value = user
     entries.value = result.ledger
     children.value = childData.children
+    historyLoaded = true
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       clearAuthToken()

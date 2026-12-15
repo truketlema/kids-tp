@@ -116,15 +116,13 @@
               <p>Help and options for your account.</p>
             </header>
 
-            <component
-              :is="action.key === 'logout' ? 'a' : 'button'"
+            <button
               v-for="action in supportActions"
               :key="action.label"
               class="profile-setting-row"
               :class="{ 'profile-delete-row': action.danger }"
-              :href="action.key === 'logout' ? '/logout' : undefined"
-              :type="action.key === 'logout' ? undefined : 'button'"
-              @click="action.key === 'logout' ? undefined : runSupportAction(action.key)"
+              type="button"
+              @click="action.key === 'logout' ? signOut() : runSupportAction(action.key)"
             >
               <span class="profile-round-icon" :class="{ 'profile-danger-icon': action.danger }">
                 <v-icon :icon="action.icon" />
@@ -134,7 +132,7 @@
                 <small>{{ action.description }}</small>
               </span>
               <v-icon class="profile-chevron" icon="mdi-chevron-right" />
-            </component>
+            </button>
           </section>
         </div>
       </div>
@@ -368,6 +366,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageActivation } from '../composables/usePageActivation.js'
+import { useSignOut } from '../composables/useSignOut.js'
 import {
   ApiError,
   changePassword,
@@ -469,6 +468,7 @@ const defaultNotificationPreferences = {
 }
 const route = useRoute()
 const router = useRouter()
+const { signOut } = useSignOut()
 const profile = ref(null)
 const children = ref([])
 const isLoading = ref(true)

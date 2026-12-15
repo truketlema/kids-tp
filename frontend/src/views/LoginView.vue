@@ -85,6 +85,7 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import PublicHeader from '../components/PublicHeader.vue'
+import { setAccount } from '../composables/useAccount.js'
 import { loginAccount } from '../services/auth.js'
 
 const router = useRouter()
@@ -113,6 +114,7 @@ async function submitForm() {
     }, form.remember)
 
     status.value = result.message
+    setAccount(result.user)
     await router.replace({ name: 'dashboard' })
   } catch (error) {
     status.value = error instanceof Error

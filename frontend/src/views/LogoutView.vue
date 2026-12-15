@@ -3,10 +3,8 @@
 </template>
 
 <script setup>
-import { clearAuthToken } from '../services/auth.js'
+import { useSignOut } from '../composables/useSignOut.js'
 
-clearAuthToken()
-sessionStorage.removeItem('kids-tp:child-setup-draft')
-
-window.location.replace('/')
+const { signOut } = useSignOut()
+signOut()
 </script>

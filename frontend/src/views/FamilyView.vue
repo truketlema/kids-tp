@@ -313,6 +313,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ensureAccount } from '../composables/useAccount.js'
+import { setChildren } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
@@ -567,6 +568,7 @@ async function loadFamily({ background = false } = {}) {
     }
 
     profile.value = userResult
+    setChildren(childrenResult.children)
     children.value = childrenResult.children
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {

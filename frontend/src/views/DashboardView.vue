@@ -276,6 +276,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { takeNewFamilyDashboard, useAccount } from '../composables/useAccount.js'
+import { setChildren, useChildren } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
@@ -297,6 +298,7 @@ const avatarIcons = Object.fromEntries(
 
 const router = useRouter()
 const { account } = useAccount()
+const { children: sharedChildren } = useChildren()
 const profile = ref(null)
 const children = ref([])
 const isLoading = ref(true)
@@ -381,19 +383,27 @@ async function handleExpiredSession(error) {
 }
 
 async function loadDashboard({ background = false } = {}) {
-  const hasExistingData = Boolean(profile.value)
-
-  if (!background || !hasExistingData) {
-    isLoading.value = true
-  }
+  const hasExistingData = Boolean(profile.value) || children.value.length > 0
+  const hasSharedChildren = Array.isArray(sharedChildren.value)
 
   loadError.value = ''
   profile.value = account.value
 
   if (takeNewFamilyDashboard()) {
+    setChildren([])
     children.value = []
     isLoading.value = false
     return
+  }
+
+  if (hasSharedChildren) {
+    children.value = sharedChildren.value
+  }
+
+  if ((!background || !hasExistingData) && !hasSharedChildren) {
+    isLoading.value = true
+  } else {
+    isLoading.value = false
   }
 
   try {
@@ -404,13 +414,14 @@ async function loadDashboard({ background = false } = {}) {
     }
 
     profile.value = account.value
+    setChildren(childrenResult.children)
     children.value = childrenResult.children
   } catch (error) {
     if (await handleExpiredSession(error)) {
       return
     }
 
-    if (background && hasExistingData) {
+    if ((background || hasSharedChildren) && (hasExistingData || hasSharedChildren)) {
       console.error('Unable to refresh the family dashboard in the background.', error)
     } else {
       loadError.value = getErrorMessage(error, 'Unable to load your family dashboard.')

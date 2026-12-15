@@ -33,30 +33,40 @@ class LedgerController extends Controller
             ->limit(50)
             ->get();
 
-        $weekLedger = $child->ledgers()
-            ->where('created_at', '>=', now()->startOfWeek())
-            ->get(['type', 'tp_amount']);
+        $startOfWeek = now()->startOfWeek()->toDateTimeString();
+        $startOfMonth = now()->startOfMonth()->toDateTimeString();
+        $startOfDay = now()->startOfDay()->toDateTimeString();
+
+        $totals = $child->ledgers()
+            ->selectRaw(
+                'COALESCE(SUM(tp_amount), 0) as current_balance,
+                COALESCE(SUM(CASE WHEN type IN (?, ?) AND tp_amount > 0 AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as earned_this_week,
+                COALESCE(SUM(CASE WHEN type IN (?, ?) AND tp_amount > 0 AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as earned_this_month,
+                COALESCE(SUM(CASE WHEN type = ? AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as deducted_this_week,
+                COALESCE(SUM(CASE WHEN type = ? AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as deducted_today',
+                [
+                    'earning',
+                    'bonus',
+                    $startOfWeek,
+                    'earning',
+                    'bonus',
+                    $startOfMonth,
+                    'deduction',
+                    $startOfWeek,
+                    'deduction',
+                    $startOfDay,
+                ],
+            )
+            ->first();
 
         return response()->json([
             'child' => $child->only(['id', 'name', 'date_of_birth', 'avatar', 'monthly_savings_goal']),
             'summary' => [
-                'current_balance' => (int) $child->ledgers()->sum('tp_amount'),
-                'earned_this_week' => (int) $weekLedger
-                    ->whereIn('type', ['earning', 'bonus'])
-                    ->where('tp_amount', '>', 0)
-                    ->sum('tp_amount'),
-                'earned_this_month' => (int) $child->ledgers()
-                    ->whereIn('type', ['earning', 'bonus'])
-                    ->where('tp_amount', '>', 0)
-                    ->where('created_at', '>=', now()->startOfMonth())
-                    ->sum('tp_amount'),
-                'deducted_this_week' => abs((int) $weekLedger
-                    ->where('type', 'deduction')
-                    ->sum('tp_amount')),
-                'deducted_today' => abs((int) $child->ledgers()
-                    ->where('type', 'deduction')
-                    ->where('created_at', '>=', now()->startOfDay())
-                    ->sum('tp_amount')),
+                'current_balance' => (int) ($totals->current_balance ?? 0),
+                'earned_this_week' => (int) ($totals->earned_this_week ?? 0),
+                'earned_this_month' => (int) ($totals->earned_this_month ?? 0),
+                'deducted_this_week' => abs((int) ($totals->deducted_this_week ?? 0)),
+                'deducted_today' => abs((int) ($totals->deducted_today ?? 0)),
                 'monthly_savings_goal' => (int) $child->monthly_savings_goal,
             ],
             'ledger' => $ledger->map(fn (Ledger $entry) => $this->serializeEntry($entry)),

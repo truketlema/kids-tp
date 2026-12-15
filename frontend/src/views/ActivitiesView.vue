@@ -676,6 +676,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ActivityEditorFields from '../components/ActivityEditorFields.vue'
+import { setChildren } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
@@ -1286,6 +1287,7 @@ async function loadActivities(showLoading = true, background = false) {
     }
 
     categories.value = categoryResult.categories
+    setChildren(childrenResult.children)
     familyChildren.value = childrenResult.children
     expandedCategoryIds.value = []
     activitiesLoaded = true

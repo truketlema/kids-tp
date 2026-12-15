@@ -229,6 +229,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ensureAccount } from '../composables/useAccount.js'
+import { removeChildFromList, takeNewChildProfile } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
@@ -424,7 +425,9 @@ async function removeChildProfile() {
   removeChildError.value = ''
 
   try {
-    await removeChild(child.value.id)
+    const removedChildId = child.value.id
+    await removeChild(removedChildId)
+    removeChildFromList(removedChildId)
     isRemoveConfirmationOpen.value = false
     await router.replace({ name: 'dashboard' })
   } catch (error) {
@@ -443,12 +446,29 @@ async function removeChildProfile() {
 
 async function loadChildProfile({ background = false } = {}) {
   const hasExistingData = Boolean(profile.value)
+  const newChild = takeNewChildProfile(route.params.childId)
+
+  loadError.value = ''
+
+  if (newChild) {
+    profile.value = await ensureAccount()
+    child.value = newChild
+    ledgerSummary.value = {
+      current_balance: 0,
+      earned_this_week: 0,
+      earned_this_month: 0,
+      deducted_this_week: 0,
+      deducted_today: 0,
+      monthly_savings_goal: Number(newChild.monthly_savings_goal) || 0,
+    }
+    pointEntries.value = []
+    isLoading.value = false
+    return
+  }
 
   if (!background || !hasExistingData) {
     isLoading.value = true
   }
-
-  loadError.value = ''
 
   try {
     const [userResult, ledgerResult] = await Promise.all([

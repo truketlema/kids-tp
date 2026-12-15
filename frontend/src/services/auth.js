@@ -1,4 +1,5 @@
 import { clearAccount, setAccount } from '../composables/useAccount.js'
+import { clearChildren } from '../composables/useChildren.js'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 const TOKEN_STORAGE_KEY = 'kids-tp-token'
@@ -24,6 +25,7 @@ export function clearAuthToken() {
   sessionStorage.removeItem(TOKEN_STORAGE_KEY)
   currentUserRequest = null
   clearAccount()
+  clearChildren()
   clearApiReadCache()
 
   if (typeof window !== 'undefined') {

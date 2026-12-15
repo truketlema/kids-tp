@@ -47,6 +47,10 @@
             </div>
 
             <div class="profile-contact-list">
+              <p v-if="profile?.username">
+                <v-icon icon="mdi-at" />
+                <span>{{ profile.username }}</span>
+              </p>
               <p>
                 <v-icon icon="mdi-email-outline" />
                 <span>{{ profile?.email || 'No email on file' }}</span>

@@ -98,6 +98,7 @@ class FamilyInvitationController extends Controller
         $validated = $request->validate([
             'token' => ['required', 'string', 'size:64'],
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['nullable', 'string', 'min:3', 'max:50', 'alpha_dash', 'unique:users,username'],
             'phone' => ['required', 'string', 'max:20', 'unique:users,phone'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
@@ -118,6 +119,7 @@ class FamilyInvitationController extends Controller
 
             $user = User::create([
                 'name' => $validated['name'],
+                'username' => $validated['username'] ?? null,
                 'email' => $invitation->email,
                 'phone' => $validated['phone'],
                 'password' => $validated['password'],

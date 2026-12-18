@@ -21,6 +21,8 @@ export function getAuthToken() {
 }
 
 export function clearAuthToken() {
+  const hadToken = Boolean(getAuthToken())
+
   localStorage.removeItem(TOKEN_STORAGE_KEY)
   sessionStorage.removeItem(TOKEN_STORAGE_KEY)
   currentUserRequest = null
@@ -28,7 +30,7 @@ export function clearAuthToken() {
   clearChildren()
   clearApiReadCache()
 
-  if (typeof window !== 'undefined') {
+  if (hadToken && typeof window !== 'undefined') {
     window.dispatchEvent(new Event('kids-tp:auth-cleared'))
   }
 }

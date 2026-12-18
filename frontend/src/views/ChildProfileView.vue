@@ -64,8 +64,8 @@
             </select>
           </label>
           <label>
-            <span>Monthly TP goal</span>
-            <input v-model.number="childDraft.monthly_savings_goal" type="number" min="1" required />
+            <span>Monthly ETB goal</span>
+            <input v-model.number="childDraft.monthly_etb_goal" type="number" min="1" step="0.01" required />
           </label>
           <div class="child-edit-actions">
             <button type="submit" :disabled="isSavingChild">
@@ -77,23 +77,35 @@
           </div>
         </form>
 
-        <section class="child-points-overview" aria-label="Points overview">
+        <section class="child-points-overview" aria-label="Money overview">
           <article class="child-point-balance">
             <span class="child-point-mark" aria-hidden="true"><v-icon icon="mdi-wallet-outline" /></span>
-            <span class="child-point-copy"><small>CURRENT BALANCE</small><strong>{{ ledgerSummary.current_balance }} <span>TP</span></strong><span>Verified ledger</span></span>
+            <span class="child-point-copy"><small>CURRENT BALANCE</small><strong>{{ formatCurrency(etbBalance) }} <span>ETB</span></strong><span>{{ ledgerSummary.current_balance }} TP · 1 TP = {{ formatCurrency(familyConversionRate) }} ETB</span></span>
           </article>
           <article class="child-point-earned">
             <span class="child-point-mark" aria-hidden="true"><v-icon icon="mdi-star-outline" /></span>
-            <span class="child-point-copy"><small>EARNED THIS WEEK</small><strong>+{{ ledgerSummary.earned_this_week }} <span>TP</span></strong><span>Points awarded</span></span>
+            <span class="child-point-copy"><small>EARNED THIS WEEK</small><strong>+{{ formatCurrency(etbEarnedThisWeek) }} <span>ETB</span></strong><span>+{{ ledgerSummary.earned_this_week }} TP awarded</span></span>
           </article>
           <article class="child-point-deducted">
             <span class="child-point-mark" aria-hidden="true"><v-icon icon="mdi-minus-circle-outline" /></span>
-            <span class="child-point-copy"><small>DEDUCTIONS THIS WEEK</small><strong>−{{ ledgerSummary.deducted_this_week }} <span>TP</span></strong><span>Daily limit: {{ deductionCapLabel }}</span></span>
+            <span class="child-point-copy"><small>DEDUCTIONS THIS WEEK</small><strong>−{{ formatCurrency(etbDeductedThisWeek) }} <span>ETB</span></strong><span>Daily limit: {{ deductionCapLabel }}</span></span>
           </article>
         </section>
         <div class="child-point-actions">
-          <button type="button" class="child-deduct-action" @click="openPointDialog('deduct')"><v-icon icon="mdi-minus-circle-outline" /> Deduct Points</button>
-          <button type="button" class="child-award-action" @click="openPointDialog('award')"><v-icon icon="mdi-plus-circle-outline" /> Award Points</button>
+          <RouterLink
+            class="child-award-action"
+            :to="{ name: 'child-trust-points', params: { childId: child.id } }"
+          >
+            <v-icon icon="mdi-star-check-outline" />
+            Trust Points
+          </RouterLink>
+          <RouterLink
+            class="child-activities-action"
+            :to="{ name: 'child-bonuses', params: { childId: child.id } }"
+          >
+            <v-icon icon="mdi-gift-outline" />
+            <span>Responsibility Bonuses</span>
+          </RouterLink>
           <RouterLink
             class="child-activities-action"
             :to="{ name: 'child-activities', params: { childId: child.id } }"
@@ -106,13 +118,13 @@
         <section class="child-responsibility-card">
           <header><span><v-icon icon="mdi-finance" /> Financial Responsibility</span><small>Estimate only</small></header>
           <div class="child-value-estimate">
-            <small>Current balance equivalent</small>
-            <strong>{{ ledgerSummary.current_balance }} TP = {{ formatCurrency(estimatedValue) }} ETB</strong>
+            <small>Current balance</small>
+            <strong>{{ formatCurrency(etbBalance) }} ETB <small>({{ ledgerSummary.current_balance }} TP)</small></strong>
           </div>
-          <div class="child-goal-heading"><span>Points earned this month</span><strong>{{ goalProgress }}%</strong></div>
+          <div class="child-goal-heading"><span>Earned toward monthly ETB goal</span><strong>{{ goalProgress }}%</strong></div>
           <div class="child-goal-track"><span :style="{ width: `${goalProgress}%` }"></span></div>
           <small class="child-goal-note">
-            {{ ledgerSummary.earned_this_month }} / {{ child.monthly_savings_goal }} TP toward the monthly goal.
+            {{ formatCurrency(etbEarnedThisMonth) }} / {{ formatCurrency(monthlyEtbGoal) }} ETB toward the monthly goal.
           </small>
         </section>
         <section class="child-recent-activity">
@@ -272,11 +284,17 @@ const isRemoveConfirmationOpen = ref(false)
 const removeChildError = ref('')
 const removeConfirmationCancel = ref(null)
 const removeChildTrigger = ref(null)
-const childDraft = ref({ name: '', date_of_birth: '', avatar: '', monthly_savings_goal: 150 })
+const childDraft = ref({ name: '', date_of_birth: '', avatar: '', monthly_etb_goal: 1500 })
 const todayInput = new Date().toISOString().slice(0, 10)
+const familyConversionRate = computed(() => {
+  const rate = Number(profile.value?.family?.conversion_rate)
+  return Number.isFinite(rate) && rate > 0 ? rate : 10
+})
 const deductionCapLabel = computed(() => {
   const cap = Number(profile.value?.family?.daily_deduction_cap)
-  return Number.isInteger(cap) && cap >= 0 ? `${cap} TP per day` : 'Not configured'
+  return Number.isInteger(cap) && cap >= 0
+    ? `${formatCurrency(cap * familyConversionRate.value)} ETB per day`
+    : 'Not configured'
 })
 const childAge = computed(() => {
   if (!child.value?.date_of_birth) {
@@ -304,13 +322,15 @@ const childAge = computed(() => {
 const filteredPointEntries = computed(() => activePointFilter.value === 'all'
   ? pointEntries.value
   : pointEntries.value.filter((entry) => entry.type === activePointFilter.value))
+const toEtb = (tp) => Number(tp || 0) * familyConversionRate.value
+const etbBalance = computed(() => toEtb(ledgerSummary.value.current_balance))
+const etbEarnedThisWeek = computed(() => toEtb(ledgerSummary.value.earned_this_week))
+const etbDeductedThisWeek = computed(() => toEtb(ledgerSummary.value.deducted_this_week))
+const etbEarnedThisMonth = computed(() => toEtb(ledgerSummary.value.earned_this_month))
+const monthlyEtbGoal = computed(() => toEtb(child.value?.monthly_savings_goal || 150))
 const goalProgress = computed(() => Math.max(0, Math.min(100, Math.round(
   (Number(ledgerSummary.value.earned_this_month || 0) / Number(child.value?.monthly_savings_goal || 150)) * 100,
 ))))
-const familyConversionRate = computed(() => Number(profile.value?.family?.conversion_rate) || 0)
-const estimatedValue = computed(() =>
-  Number(ledgerSummary.value.current_balance) * familyConversionRate.value,
-)
 
 function initials(name) {
   return (name || 'C')
@@ -351,10 +371,6 @@ function pointEntryIcon(type) {
 function pointTypeLabel(type) {
   return type.charAt(0).toUpperCase() + type.slice(1)
 }
-function openPointDialog(type) {
-  router.push({ name: 'child-points', params: { childId: child.value.id, type } })
-}
-
 function toggleChildEdit() {
   childActionError.value = ''
 
@@ -367,7 +383,7 @@ function toggleChildEdit() {
     name: child.value.name,
     date_of_birth: child.value.date_of_birth,
     avatar: child.value.avatar || '',
-    monthly_savings_goal: child.value.monthly_savings_goal || 150,
+    monthly_etb_goal: toEtb(child.value.monthly_savings_goal || 150),
   }
   isEditingChild.value = true
 }
@@ -377,10 +393,17 @@ async function saveChildDetails() {
   childActionError.value = ''
 
   try {
+    const monthlyEtb = Number(childDraft.value.monthly_etb_goal)
+    if (!Number.isFinite(monthlyEtb) || monthlyEtb < 1) {
+      throw new Error('Enter a monthly ETB goal of at least 1.')
+    }
+
+    const monthlyTpGoal = Math.max(1, Math.round(monthlyEtb / familyConversionRate.value))
     const result = await updateChild(child.value.id, {
-      ...childDraft.value,
+      name: childDraft.value.name,
+      date_of_birth: childDraft.value.date_of_birth,
       avatar: childDraft.value.avatar || null,
-      monthly_savings_goal: Number(childDraft.value.monthly_savings_goal),
+      monthly_savings_goal: monthlyTpGoal,
     })
     child.value = { ...child.value, ...result.child }
     isEditingChild.value = false

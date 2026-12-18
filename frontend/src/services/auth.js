@@ -293,6 +293,14 @@ export function addLedgerEntry(childId, payload) {
   })
 }
 
+export function addLedgerEntries(childId, payload) {
+  return request(`/children/${encodeURIComponent(childId)}/ledger/batch`, {
+    method: 'POST',
+    payload,
+    authenticated: true,
+  })
+}
+
 export function fetchCategories({ bypassCache = false } = {}) {
   return request('/categories', { authenticated: true, bypassCache })
 }

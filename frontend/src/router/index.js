@@ -63,10 +63,24 @@ const router = createRouter({
       meta: { requiresAuth: true, keepAlive: true },
     },
     {
+      path: '/children/:childId/trust-points',
+      name: 'child-trust-points',
+      component: () => import('../views/TrustPointsView.vue'),
+      meta: { requiresAuth: true, keepAlive: true },
+    },
+    {
+      path: '/children/:childId/bonuses',
+      name: 'child-bonuses',
+      component: () => import('../views/ChildBonusesView.vue'),
+      meta: { requiresAuth: true, keepAlive: true },
+    },
+    {
       path: '/children/:childId/points/:type(award|deduct)',
       name: 'child-points',
-      component: () => import('../views/PointsEntryView.vue'),
-      meta: { requiresAuth: true, keepAlive: true },
+      redirect: (to) => ({
+        name: 'child-trust-points',
+        params: { childId: to.params.childId },
+      }),
     },
     {
       path: '/profile',

@@ -251,6 +251,121 @@ class LedgerController extends Controller
         });
     }
 
+    public function storeBatch(Request $request, int $childId): JsonResponse
+    {
+        return DB::transaction(function () use ($request, $childId) {
+            $family = $request->user()->family;
+            $child = $family?->children()->whereKey($childId)->lockForUpdate()->first();
+
+            if (! $family || ! $child) {
+                return response()->json([
+                    'message' => 'This child was not found in your family.',
+                ], $family ? 404 : 409);
+            }
+
+            $validated = $request->validate([
+                'entries' => ['required', 'array', 'min:1'],
+                'entries.*.type' => ['required', 'string', Rule::in(['earning', 'deduction'])],
+                'entries.*.commitment_id' => ['required', 'integer'],
+                'entries.*.tp_amount' => ['sometimes', 'integer', 'between:1,2147483647'],
+                'remarks' => ['nullable', 'string', 'max:2000'],
+            ]);
+
+            $created = [];
+            $deductedToday = abs((int) $child->ledgers()
+                ->where('type', 'deduction')
+                ->where('created_at', '>=', now()->startOfDay())
+                ->sum('tp_amount'));
+            $deductionCap = (int) $family->daily_deduction_cap;
+
+            foreach ($validated['entries'] as $index => $entryInput) {
+                $type = $entryInput['type'];
+                $commitment = Commitment::query()
+                    ->whereKey($entryInput['commitment_id'])
+                    ->where(function ($query) use ($family) {
+                        $query->whereNull('family_id')
+                            ->orWhere('family_id', $family->id);
+                    })
+                    ->whereHas('category', function ($query) use ($family) {
+                        $query->whereNull('family_id')
+                            ->orWhere('family_id', $family->id);
+                    })
+                    ->first();
+
+                if (! $commitment) {
+                    return response()->json([
+                        'message' => 'This activity was not found in your family.',
+                    ], 404);
+                }
+
+                $childAssignment = $commitment->children()
+                    ->whereKey($child->id)
+                    ->first();
+
+                if (! $childAssignment) {
+                    return response()->json([
+                        'message' => 'This activity is not assigned to this child.',
+                    ], 422);
+                }
+
+                $defaultReward = (int) (
+                    $childAssignment->pivot->tp_override ?? $commitment->default_tp
+                );
+                $amount = (int) ($entryInput['tp_amount'] ?? (
+                    $type === 'earning' ? $defaultReward : $commitment->suggested_deduction
+                ));
+
+                if ($amount < 1) {
+                    return response()->json([
+                        'message' => $type === 'earning'
+                            ? 'The award amount must be a positive number of TP.'
+                            : "Activity \"{$commitment->title}\" has no suggested deduction.",
+                    ], 422);
+                }
+
+                if ($type === 'deduction') {
+                    if ($deductedToday + $amount > $deductionCap) {
+                        return response()->json([
+                            'message' => "These deductions exceed the family's daily limit of {$deductionCap} TP.",
+                        ], 422);
+                    }
+
+                    $deductedToday += $amount;
+                    $signedAmount = $amount * -1;
+                } else {
+                    $signedAmount = $amount;
+                }
+
+                $entry = $child->ledgers()->create([
+                    'recorded_by' => $request->user()->id,
+                    'commitment_id' => $commitment->id,
+                    'type' => $type,
+                    'tp_amount' => $signedAmount,
+                    'conversion_rate_snapshot' => $family->conversion_rate,
+                    'remarks' => $validated['remarks'] ?? null,
+                ]);
+                $entry->load(['child:id,name,avatar', 'commitment.category', 'recordedBy:id,name']);
+                $created[] = $this->serializeEntry($entry);
+            }
+
+            $totalTp = collect($created)->sum('tp_amount');
+            app(FamilyNotificationService::class)->notifyOtherParents(
+                $family,
+                $request->user(),
+                'points_recorded',
+                'Points recorded for '.$child->name,
+                $request->user()->name.' recorded '.count($created).' Trust Point updates ('.($totalTp > 0 ? '+' : '').$totalTp.' TP).',
+                ['child_id' => $child->id, 'count' => count($created)],
+            );
+
+            return response()->json([
+                'message' => 'Trust Points recorded successfully.',
+                'ledger' => $created,
+                'current_balance' => (int) $child->ledgers()->sum('tp_amount'),
+            ], 201);
+        });
+    }
+
     private function serializeEntry(Ledger $entry): array
     {
         return [

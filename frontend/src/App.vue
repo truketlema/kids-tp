@@ -61,6 +61,8 @@ const activeNav = computed(() => ({
   'category-activities': 'activities',
   'child-activities': 'activities',
   'child-points': 'activities',
+  'child-trust-points': 'activities',
+  'child-bonuses': 'activities',
   history: 'history',
 })[route.name] || '')
 

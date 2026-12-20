@@ -69,11 +69,17 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ]);
 
-        $user = User::where('email', $validated['email'])->first();
+        $identifier = $validated['email'];
+        $user = User::query()
+            ->where(function ($query) use ($identifier) {
+                $query->where('email', $identifier)
+                    ->orWhere('username', $identifier);
+            })
+            ->first();
 
         if (
             ! $user
@@ -81,7 +87,7 @@ class AuthController extends Controller
             || ! Hash::check($validated['password'], $user->password)
         ) {
             return response()->json([
-                'message' => 'Invalid email or password.',
+                'message' => 'Invalid email, username, or password.',
             ], 401);
         }
 

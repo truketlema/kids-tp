@@ -29,13 +29,13 @@
           </label>
 
           <label class="login-field">
-            <span>Email address *</span>
+            <span>Email or username *</span>
             <input
               v-model.trim="form.email"
-              type="email"
+              type="text"
               name="email"
-              autocomplete="email"
-              placeholder="you@example.com"
+              autocomplete="username"
+              placeholder="you@example.com or username"
               required
             />
           </label>

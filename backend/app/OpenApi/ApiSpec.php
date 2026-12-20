@@ -37,6 +37,7 @@ class ApiSpec
                 required: ['name', 'email', 'phone', 'password', 'password_confirmation', 'family_name'],
                 properties: [
                     new OA\Property(property: 'name', schema: new OA\Schema(type: 'string', maxLength: 255)),
+                    new OA\Property(property: 'username', schema: new OA\Schema(type: 'string', minLength: 3, maxLength: 50)),
                     new OA\Property(property: 'email', schema: new OA\Schema(type: 'string', format: 'email')),
                     new OA\Property(property: 'phone', schema: new OA\Schema(type: 'string', maxLength: 20)),
                     new OA\Property(property: 'password', schema: new OA\Schema(type: 'string', minLength: 8)),
@@ -55,7 +56,7 @@ class ApiSpec
     #[OA\Operation\Post(
         path: '/login',
         tags: ['Authentication'],
-        summary: 'Authenticate a parent',
+        summary: 'Authenticate a parent with email or username',
         requestBody: new OA\RequestBody(
             required: true,
             content: [new OA\MediaType\Json(schema: new OA\Schema(
@@ -63,7 +64,7 @@ class ApiSpec
                 required: ['name', 'email', 'password'],
                 properties: [
                     new OA\Property(property: 'name', schema: new OA\Schema(type: 'string')),
-                    new OA\Property(property: 'email', schema: new OA\Schema(type: 'string', format: 'email')),
+                    new OA\Property(property: 'email', schema: new OA\Schema(type: 'string')),
                     new OA\Property(property: 'password', schema: new OA\Schema(type: 'string')),
                 ],
             ))],

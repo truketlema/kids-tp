@@ -79,6 +79,33 @@ class AuthenticationDashboardTest extends TestCase
             ->assertJsonPath('children.0.avatar', 'cat');
     }
 
+    public function test_parent_can_register_an_optional_username_and_log_in_with_it(): void
+    {
+        $this->postJson('/api/register', [
+            'name' => 'Selam Tesfaye',
+            'username' => 'selam_parent',
+            'email' => 'selam@example.com',
+            'phone' => '+251912345678',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'family_name' => 'Abebe family',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('user.username', 'selam_parent');
+
+        $this->postJson('/api/login', [
+            'name' => 'Selam Tesfaye',
+            'email' => 'selam_parent',
+            'password' => 'password123',
+        ])->assertOk();
+
+        $this->postJson('/api/login', [
+            'name' => 'Someone Else',
+            'email' => 'selam_parent',
+            'password' => 'password123',
+        ])->assertUnauthorized();
+    }
+
     public function test_parent_can_record_and_view_child_point_history_with_family_limits(): void
     {
         $token = $this->registerParent();

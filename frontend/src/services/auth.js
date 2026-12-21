@@ -35,6 +35,12 @@ export function clearAuthToken() {
   }
 }
 
+export function notifyNotificationsChanged() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('kids-tp:notifications-changed'))
+  }
+}
+
 function clearApiReadCache() {
   apiReadCache.clear()
   apiReadCacheVersion += 1
@@ -148,6 +154,9 @@ async function request(
     })
   } else if (method !== 'GET') {
     clearApiReadCache()
+    if (authenticated) {
+      notifyNotificationsChanged()
+    }
   }
 
   return data
@@ -250,7 +259,7 @@ export function updateNotificationPreferences(payload) {
 }
 
 export function fetchNotifications() {
-  return request('/notifications', { authenticated: true })
+  return request('/notifications', { authenticated: true, bypassCache: true })
 }
 
 export function markNotificationRead(notificationId) {

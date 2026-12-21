@@ -107,6 +107,51 @@ class AuthenticationDashboardTest extends TestCase
         ])->assertUnauthorized();
     }
 
+    public function test_single_parent_receives_notifications_for_their_own_family_activity(): void
+    {
+        $token = $this->registerParent();
+        $childId = $this->withToken($token)
+            ->postJson('/api/children', [
+                'name' => 'Hana Abebe',
+                'date_of_birth' => '2014-05-21',
+            ])
+            ->assertCreated()
+            ->json('child.id');
+        $activityId = $this->withToken($token)
+            ->getJson('/api/categories')
+            ->assertOk()
+            ->json('categories.0.activities.0.id');
+
+        $activityId = $this->withToken($token)
+            ->postJson("/api/children/{$childId}/activities/{$activityId}", ['tp_override' => 3])
+            ->assertCreated()
+            ->json('activity_id');
+
+        $this->withToken($token)
+            ->getJson('/api/notifications')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1)
+            ->assertJsonCount(1, 'notifications');
+
+        $this->withToken($token)
+            ->postJson("/api/children/{$childId}/ledger", [
+                'type' => 'earning',
+                'commitment_id' => $activityId,
+            ])
+            ->assertCreated();
+
+        $this->withToken($token)
+            ->getJson('/api/children')
+            ->assertOk()
+            ->assertJsonPath('children.0.trust_points_balance', 3);
+
+        $this->withToken($token)
+            ->getJson('/api/notifications')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 2)
+            ->assertJsonCount(2, 'notifications');
+    }
+
     public function test_parent_can_record_and_view_child_point_history_with_family_limits(): void
     {
         $token = $this->registerParent();

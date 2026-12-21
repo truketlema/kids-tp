@@ -47,8 +47,14 @@
         >
           <v-icon :icon="isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night'" />
         </button>
-        <RouterLink class="account-bell" to="/profile?panel=notifications" aria-label="Open notifications">
+        <RouterLink
+          class="account-bell"
+          to="/profile?panel=notifications"
+          :aria-label="notificationAriaLabel"
+          @click="openNotifications"
+        >
           <v-icon icon="mdi-bell-outline" />
+          <span v-if="unreadCount" class="account-bell-badge">{{ unreadBadgeLabel }}</span>
         </RouterLink>
         <RouterLink
           v-if="profile"
@@ -76,8 +82,14 @@
           >
             <v-icon :icon="isDark ? 'mdi-white-balance-sunny' : 'mdi-weather-night'" />
           </button>
-          <RouterLink class="account-bell" to="/profile?panel=notifications" aria-label="Open notifications">
+          <RouterLink
+            class="account-bell"
+            to="/profile?panel=notifications"
+            :aria-label="notificationAriaLabel"
+            @click="openNotifications"
+          >
             <v-icon icon="mdi-bell-outline" />
+            <span v-if="unreadCount" class="account-bell-badge">{{ unreadBadgeLabel }}</span>
           </RouterLink>
         </div>
       </div>
@@ -86,12 +98,17 @@
 </template>
 
 <script setup>
+import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import BrandLockup from './BrandLockup.vue'
+import { useNotifications } from '../composables/useNotifications.js'
 import { useSignOut } from '../composables/useSignOut.js'
 import { useTheme } from '../composables/useTheme.js'
 
 const { isDark, toggleTheme } = useTheme()
 const { signOut } = useSignOut()
+const { unreadCount, refreshUnreadNotifications, clearUnreadNotifications } = useNotifications()
+const route = useRoute()
 
 const { profile, active } = defineProps({
   profile: {
@@ -110,6 +127,37 @@ const todayLabel = new Intl.DateTimeFormat(undefined, {
   month: 'long',
   year: 'numeric',
 }).format(new Date())
+const unreadBadgeLabel = computed(() => (unreadCount.value > 9 ? '9+' : String(unreadCount.value)))
+const notificationAriaLabel = computed(() =>
+  unreadCount.value
+    ? `Open notifications, ${unreadCount.value} unread`
+    : 'Open notifications',
+)
+
+function openNotifications(event) {
+  if (route.path === '/profile' && route.query.panel === 'notifications') {
+    event.preventDefault()
+    window.dispatchEvent(new Event('kids-tp:open-notifications'))
+  }
+}
+
+function handleNotificationsChanged() {
+  refreshUnreadNotifications()
+}
+
+function handleAuthCleared() {
+  clearUnreadNotifications()
+}
+
+onMounted(() => {
+  refreshUnreadNotifications()
+  window.addEventListener('kids-tp:notifications-changed', handleNotificationsChanged)
+  window.addEventListener('kids-tp:auth-cleared', handleAuthCleared)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('kids-tp:notifications-changed', handleNotificationsChanged)
+  window.removeEventListener('kids-tp:auth-cleared', handleAuthCleared)
+})
 
 function initials(name) {
   return (name || 'P')
@@ -237,6 +285,7 @@ function initials(name) {
 }
 
 .account-bell {
+  position: relative;
   display: grid;
   place-items: center;
   width: 32px;
@@ -244,6 +293,22 @@ function initials(name) {
   color: var(--color-primary);
   border-radius: 50%;
   text-decoration: none;
+}
+
+.account-bell-badge {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
 }
 
 .account-bell:hover {

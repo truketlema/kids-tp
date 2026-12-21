@@ -234,7 +234,7 @@ class LedgerController extends Controller
             });
 
             $entry->load(['child:id,name,avatar', 'commitment.category', 'recordedBy:id,name']);
-            app(FamilyNotificationService::class)->notifyOtherParents(
+            app(FamilyNotificationService::class)->notifyFamilyParents(
                 $family,
                 $request->user(),
                 'points_recorded',
@@ -349,7 +349,7 @@ class LedgerController extends Controller
             }
 
             $totalTp = collect($created)->sum('tp_amount');
-            app(FamilyNotificationService::class)->notifyOtherParents(
+            app(FamilyNotificationService::class)->notifyFamilyParents(
                 $family,
                 $request->user(),
                 'points_recorded',

@@ -481,7 +481,7 @@ class CategoryController extends Controller
             $child->commitments()->updateExistingPivot($activity->id, [
                 'tp_override' => $validated['tp_override'],
             ]);
-            app(FamilyNotificationService::class)->notifyOtherParents(
+            app(FamilyNotificationService::class)->notifyFamilyParents(
                 $family,
                 $request->user(),
                 'activity_assignment_changed',

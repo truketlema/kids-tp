@@ -221,7 +221,12 @@ class ProfileSettingsTest extends TestCase
             ])
             ->assertCreated();
 
-        $this->assertDatabaseCount('notifications', 2);
+        $this->assertDatabaseCount('notifications', 4);
+        $this->actingAs($parent, 'sanctum')
+            ->getJson('/api/notifications')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 2)
+            ->assertJsonCount(2, 'notifications');
 
         $this->actingAs($otherParent, 'sanctum')
             ->patchJson('/api/user/notification-preferences', ['points_recorded' => false])
@@ -240,7 +245,12 @@ class ProfileSettingsTest extends TestCase
             ])
             ->assertCreated();
 
-        $this->assertDatabaseCount('notifications', 2);
+        $this->assertDatabaseCount('notifications', 5);
+        $this->actingAs($parent, 'sanctum')
+            ->getJson('/api/notifications')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 3)
+            ->assertJsonCount(3, 'notifications');
         $notifications = $this->actingAs($otherParent, 'sanctum')
             ->getJson('/api/notifications')
             ->assertOk()

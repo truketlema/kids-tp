@@ -238,19 +238,6 @@
             <p v-if="isLoadingNotifications" class="profile-dialog-status" role="status">Loading notifications…</p>
             <p v-else-if="notificationError" class="profile-dialog-error" role="alert">{{ notificationError }}</p>
             <template v-else>
-              <h3>Notify me about</h3>
-              <label v-for="preference in notificationPreferenceItems" :key="preference.key" class="profile-notification-toggle">
-                <span>
-                  <strong>{{ preference.label }}</strong>
-                  <small>{{ preference.description }}</small>
-                </span>
-                <input
-                  type="checkbox"
-                  :checked="notificationPreferences[preference.key]"
-                  :disabled="savingNotificationKey === preference.key"
-                  @change="saveNotificationPreference(preference.key, $event.target.checked)"
-                />
-              </label>
               <div class="profile-notification-list-heading">
                 <h3>Recent notifications</h3>
                 <button
@@ -281,6 +268,26 @@
                 </li>
               </ul>
               <p v-else class="profile-dialog-status">You don’t have any notifications yet.</p>
+            </template>
+          </section>
+
+          <section v-else-if="activeDialog === 'notification-settings'" class="profile-notification-settings">
+            <p v-if="isLoadingNotificationSettings" class="profile-dialog-status" role="status">Loading notification settings…</p>
+            <p v-else-if="notificationError" class="profile-dialog-error" role="alert">{{ notificationError }}</p>
+            <template v-else>
+              <h3>Notify me about</h3>
+              <label v-for="preference in notificationPreferenceItems" :key="preference.key" class="profile-notification-toggle">
+                <span>
+                  <strong>{{ preference.label }}</strong>
+                  <small>{{ preference.description }}</small>
+                </span>
+                <input
+                  type="checkbox"
+                  :checked="notificationPreferences[preference.key]"
+                  :disabled="savingNotificationKey === preference.key"
+                  @change="saveNotificationPreference(preference.key, $event.target.checked)"
+                />
+              </label>
             </template>
           </section>
 
@@ -367,10 +374,11 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ensureAccount } from '../composables/useAccount.js'
 import { setChildren } from '../composables/useChildren.js'
+import { loadNotificationInbox, setUnreadNotificationCount } from '../composables/useNotifications.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import { useSignOut } from '../composables/useSignOut.js'
 import {
@@ -380,7 +388,6 @@ import {
   deleteAccount,
   fetchChildren,
   fetchNotificationPreferences,
-  fetchNotifications,
   markAllNotificationsRead,
   markNotificationRead,
   updateNotificationPreferences,
@@ -408,7 +415,7 @@ const accountSettings = [
     description: 'Manage family details and shared access.',
   },
   {
-    key: 'notifications',
+    key: 'notification-settings',
     icon: 'mdi-bell-outline',
     label: 'Notifications',
     description: 'Choose how you receive account updates.',
@@ -453,12 +460,12 @@ const notificationPreferenceItems = [
   {
     key: 'points_recorded',
     label: 'Points awarded or deducted',
-    description: 'When another parent records Trust Points for a child.',
+    description: 'When Trust Points are recorded for a child.',
   },
   {
     key: 'activity_assignment_changed',
     label: 'Activity assignments',
-    description: 'When another parent assigns or updates a child activity.',
+    description: 'When a child activity is assigned or updated.',
   },
   {
     key: 'family_access_changed',
@@ -495,6 +502,7 @@ const notificationPreferences = reactive({ ...defaultNotificationPreferences })
 const notifications = ref([])
 const unreadNotificationCount = ref(0)
 const isLoadingNotifications = ref(false)
+const isLoadingNotificationSettings = ref(false)
 const notificationError = ref('')
 const savingNotificationKey = ref('')
 const isMarkingAllRead = ref(false)
@@ -515,6 +523,7 @@ const dialogTitle = computed(() => ({
   personal: 'Personal information',
   password: 'Change password',
   notifications: 'Notifications',
+  'notification-settings': 'Notification settings',
   security: 'Privacy & security',
   help: 'Help & support',
   about: 'About Kids TP',
@@ -523,7 +532,8 @@ const dialogTitle = computed(() => ({
 const dialogDescription = computed(() => ({
   personal: 'Keep your parent account details up to date.',
   password: 'Use a strong password that you do not use elsewhere.',
-  notifications: 'Manage in-app updates from other parents in your family.',
+  notifications: 'Recent family updates, including your own recordings.',
+  'notification-settings': 'Choose which family updates you want to receive.',
   security: 'Review how your account and family data are protected.',
   help: 'Guidance for managing your Kids TP family account.',
   about: 'A family tool for habits, responsibility, and trust.',
@@ -571,7 +581,9 @@ function openProfileDialog(dialog) {
     deletePassword.value = ''
     confirmAccountDeletionChecked.value = false
   } else if (dialog === 'notifications') {
-    loadNotificationCenter()
+    loadNotificationInboxPanel()
+  } else if (dialog === 'notification-settings') {
+    loadNotificationSettings()
   }
 }
 
@@ -668,16 +680,12 @@ async function confirmAccountDeletion() {
   }
 }
 
-async function loadNotificationCenter() {
+async function loadNotificationInboxPanel() {
   isLoadingNotifications.value = true
   notificationError.value = ''
 
   try {
-    const [preferenceResult, notificationResult] = await Promise.all([
-      fetchNotificationPreferences(),
-      fetchNotifications(),
-    ])
-    Object.assign(notificationPreferences, defaultNotificationPreferences, preferenceResult.preferences)
+    const notificationResult = await loadNotificationInbox()
     notifications.value = notificationResult.notifications
     unreadNotificationCount.value = notificationResult.unread_count
   } catch (error) {
@@ -690,6 +698,26 @@ async function loadNotificationCenter() {
     notificationError.value = error instanceof Error ? error.message : 'Unable to load notifications.'
   } finally {
     isLoadingNotifications.value = false
+  }
+}
+
+async function loadNotificationSettings() {
+  isLoadingNotificationSettings.value = true
+  notificationError.value = ''
+
+  try {
+    const preferenceResult = await fetchNotificationPreferences()
+    Object.assign(notificationPreferences, defaultNotificationPreferences, preferenceResult.preferences)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      clearAuthToken()
+      await router.replace({ name: 'login' })
+      return
+    }
+
+    notificationError.value = error instanceof Error ? error.message : 'Unable to load notification settings.'
+  } finally {
+    isLoadingNotificationSettings.value = false
   }
 }
 
@@ -718,6 +746,7 @@ async function markNotificationAsRead(notification) {
     await markNotificationRead(notification.id)
     notification.read_at = new Date().toISOString()
     unreadNotificationCount.value = Math.max(0, unreadNotificationCount.value - 1)
+    setUnreadNotificationCount(unreadNotificationCount.value)
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       clearAuthToken()
@@ -741,6 +770,7 @@ async function markAllRead() {
       read_at: notification.read_at || readAt,
     }))
     unreadNotificationCount.value = 0
+    setUnreadNotificationCount(0)
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       clearAuthToken()
@@ -802,6 +832,10 @@ async function loadProfile({ background = false } = {}) {
   }
 }
 
+function openNotificationsPanel() {
+  openProfileDialog('notifications')
+}
+
 usePageActivation(
   () => loadProfile(),
   () => loadProfile({ background: true }),
@@ -810,11 +844,17 @@ watch(
   () => route.query.panel,
   (panel) => {
     if (panel === 'notifications') {
-      openProfileDialog('notifications')
+      openNotificationsPanel()
     }
   },
   { immediate: true },
 )
+onMounted(() => {
+  window.addEventListener('kids-tp:open-notifications', openNotificationsPanel)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('kids-tp:open-notifications', openNotificationsPanel)
+})
 </script>
 
 <style scoped src="../assets/styles/profile.css"></style>

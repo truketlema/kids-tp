@@ -65,7 +65,7 @@ class FamilyActivityResolver
                     ? $titles->first()
                     : $titles->count().' activities';
 
-                app(FamilyNotificationService::class)->notifyOtherParents(
+                app(FamilyNotificationService::class)->notifyFamilyParents(
                     $family,
                     $actor,
                     'activity_assignment_changed',

@@ -76,7 +76,8 @@ class AuthenticationDashboardTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'children')
             ->assertJsonPath('children.0.name', 'Hana Abebe')
-            ->assertJsonPath('children.0.avatar', 'cat');
+            ->assertJsonPath('children.0.avatar', 'cat')
+            ->assertJsonPath('children.0.trust_points_balance', 0);
     }
 
     public function test_parent_can_register_an_optional_username_and_log_in_with_it(): void

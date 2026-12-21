@@ -23,10 +23,18 @@ class ChildController extends Controller
             ], 409);
         }
 
+        $children = $family->children()
+            ->withSum('ledgers as trust_points_balance', 'tp_amount')
+            ->orderBy('name')
+            ->get(['id', 'name', 'date_of_birth', 'avatar', 'budget_allocation', 'monthly_savings_goal'])
+            ->map(function (Child $child) {
+                $child->trust_points_balance = (int) ($child->trust_points_balance ?? 0);
+
+                return $child;
+            });
+
         return response()->json([
-            'children' => $family->children()
-                ->orderBy('name')
-                ->get(['id', 'name', 'date_of_birth', 'avatar', 'budget_allocation', 'monthly_savings_goal']),
+            'children' => $children,
         ]);
     }
 

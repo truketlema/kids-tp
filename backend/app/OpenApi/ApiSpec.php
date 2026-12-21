@@ -250,7 +250,7 @@ class ApiSpec
         path: '/children',
         tags: ['Children'],
         summary: 'List children in the authenticated parent’s family',
-        description: 'Returns each child’s saved budget allocation, or null when the fixed default allocation applies.',
+        description: 'Returns each child’s saved budget allocation, current Trust Points balance, or null allocation when the fixed default applies.',
         security: [new OA\Security\Requirement(scheme: 'bearerAuth')],
         responses: [
             new OA\Response(response: 200, description: 'Family children, ordered by name'),

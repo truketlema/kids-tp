@@ -95,8 +95,8 @@
                 <v-icon icon="mdi-star-outline" />
               </span>
             </div>
-            <strong>Getting started</strong>
-            <p>Points will appear as you record family activity.</p>
+            <strong>{{ familyTrustPoints }} TP</strong>
+            <p>{{ formatCurrency(familyTrustPointsEtb) }} ETB across your children.</p>
             <span class="overview-meter" aria-hidden="true"></span>
           </article>
 
@@ -317,6 +317,15 @@ const selectedAvatarOption = computed(() =>
   avatarOptions.find(({ id }) => id === childForm.avatar),
 )
 
+const familyTrustPoints = computed(() =>
+  children.value.reduce((total, child) => total + (Number(child.trust_points_balance) || 0), 0),
+)
+const familyConversionRate = computed(() => {
+  const rate = Number(profile.value?.family?.conversion_rate)
+  return Number.isFinite(rate) && rate > 0 ? rate : 10
+})
+const familyTrustPointsEtb = computed(() => familyTrustPoints.value * familyConversionRate.value)
+
 const today = new Date()
 const todayLabel = new Intl.DateTimeFormat(undefined, {
   weekday: 'long',
@@ -324,6 +333,13 @@ const todayLabel = new Intl.DateTimeFormat(undefined, {
   month: 'long',
   year: 'numeric',
 }).format(today)
+
+function formatCurrency(amount) {
+  return new Intl.NumberFormat(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Number(amount) || 0)
+}
 const todayInputValue = [
   today.getFullYear(),
   String(today.getMonth() + 1).padStart(2, '0'),

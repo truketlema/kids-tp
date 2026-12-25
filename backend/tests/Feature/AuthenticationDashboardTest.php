@@ -152,6 +152,47 @@ class AuthenticationDashboardTest extends TestCase
             ->assertJsonCount(2, 'notifications');
     }
 
+    public function test_parent_can_save_a_batch_of_trust_point_updates(): void
+    {
+        $token = $this->registerParent();
+        $this->withToken($token)
+            ->patchJson('/api/family', ['daily_deduction_cap' => 10])
+            ->assertOk();
+
+        $childId = $this->withToken($token)
+            ->postJson('/api/children', [
+                'name' => 'Hana Abebe',
+                'date_of_birth' => '2014-05-21',
+            ])
+            ->assertCreated()
+            ->json('child.id');
+        $catalogActivityId = $this->withToken($token)
+            ->getJson('/api/categories')
+            ->assertOk()
+            ->json('categories.0.activities.0.id');
+        $activityId = $this->withToken($token)
+            ->postJson("/api/children/{$childId}/activities/{$catalogActivityId}", ['tp_override' => 3])
+            ->assertCreated()
+            ->json('activity_id');
+
+        $this->withToken($token)
+            ->postJson("/api/children/{$childId}/ledger/batch", [
+                'entries' => [
+                    ['type' => 'earning', 'commitment_id' => $activityId],
+                    ['type' => 'deduction', 'commitment_id' => $activityId],
+                ],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('current_balance', 1)
+            ->assertJsonCount(2, 'ledger');
+
+        $this->withToken($token)
+            ->getJson("/api/children/{$childId}/ledger")
+            ->assertOk()
+            ->assertJsonPath('summary.current_balance', 1)
+            ->assertJsonCount(2, 'ledger');
+    }
+
     public function test_parent_can_record_and_view_child_point_history_with_family_limits(): void
     {
         $token = $this->registerParent();

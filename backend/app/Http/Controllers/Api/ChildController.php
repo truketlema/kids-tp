@@ -24,9 +24,16 @@ class ChildController extends Controller
         }
 
         $children = $family->children()
-            ->withSum('ledgers as trust_points_balance', 'tp_amount')
             ->orderBy('name')
-            ->get(['id', 'name', 'date_of_birth', 'avatar', 'budget_allocation', 'monthly_savings_goal'])
+            ->get([
+                'id',
+                'name',
+                'date_of_birth',
+                'avatar',
+                'budget_allocation',
+                'monthly_savings_goal',
+                'trust_points_balance',
+            ])
             ->map(function (Child $child) {
                 $child->trust_points_balance = (int) ($child->trust_points_balance ?? 0);
 

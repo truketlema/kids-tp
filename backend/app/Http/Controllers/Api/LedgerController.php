@@ -39,8 +39,7 @@ class LedgerController extends Controller
 
         $totals = $child->ledgers()
             ->selectRaw(
-                'COALESCE(SUM(tp_amount), 0) as current_balance,
-                COALESCE(SUM(CASE WHEN type IN (?, ?) AND tp_amount > 0 AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as earned_this_week,
+                'COALESCE(SUM(CASE WHEN type IN (?, ?) AND tp_amount > 0 AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as earned_this_week,
                 COALESCE(SUM(CASE WHEN type IN (?, ?) AND tp_amount > 0 AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as earned_this_month,
                 COALESCE(SUM(CASE WHEN type = ? AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as deducted_this_week,
                 COALESCE(SUM(CASE WHEN type = ? AND created_at >= ? THEN tp_amount ELSE 0 END), 0) as deducted_today',
@@ -62,7 +61,7 @@ class LedgerController extends Controller
         return response()->json([
             'child' => $child->only(['id', 'name', 'date_of_birth', 'avatar', 'monthly_savings_goal']),
             'summary' => [
-                'current_balance' => (int) ($totals->current_balance ?? 0),
+                'current_balance' => (int) ($child->trust_points_balance ?? 0),
                 'earned_this_week' => (int) ($totals->earned_this_week ?? 0),
                 'earned_this_month' => (int) ($totals->earned_this_month ?? 0),
                 'deducted_this_week' => abs((int) ($totals->deducted_this_week ?? 0)),
@@ -229,6 +228,7 @@ class LedgerController extends Controller
                 $commitment->loadMissing('category');
                 $entry->setRelation('commitment', $commitment);
             }
+            $child->increment('trust_points_balance', $amount);
             app(FamilyNotificationService::class)->notifyFamilyParents(
                 $family,
                 $request->user(),
@@ -241,7 +241,7 @@ class LedgerController extends Controller
             return response()->json([
                 'message' => 'Point activity recorded successfully.',
                 'ledger' => $this->serializeEntry($entry),
-                'current_balance' => (int) $child->ledgers()->sum('tp_amount'),
+                'current_balance' => (int) $child->trust_points_balance,
             ], 201);
         });
     }
@@ -353,6 +353,7 @@ class LedgerController extends Controller
             }
 
             $totalTp = collect($created)->sum('tp_amount');
+            $child->increment('trust_points_balance', $totalTp);
             app(FamilyNotificationService::class)->notifyFamilyParents(
                 $family,
                 $request->user(),
@@ -365,7 +366,7 @@ class LedgerController extends Controller
             return response()->json([
                 'message' => 'Trust Points recorded successfully.',
                 'ledger' => $created,
-                'current_balance' => (int) $child->ledgers()->sum('tp_amount'),
+                'current_balance' => (int) $child->trust_points_balance,
             ], 201);
         });
     }

@@ -23,6 +23,7 @@ class Child extends Model
     {
         return [
             'budget_allocation' => 'array',
+            'trust_points_balance' => 'integer',
         ];
     }
 

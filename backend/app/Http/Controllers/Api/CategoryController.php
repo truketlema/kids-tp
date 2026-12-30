@@ -50,17 +50,19 @@ class CategoryController extends Controller
             ], 409);
         }
 
+        $familyCategoryNames = Category::query()
+            ->where('family_id', $family->id)
+            ->pluck('name');
+
         $categories = Category::query()
-            ->where(function ($query) use ($family) {
+            ->where(function ($query) use ($family, $familyCategoryNames) {
                 $query->where('family_id', $family->id)
-                    ->orWhere(function ($globalQuery) use ($family) {
-                        $globalQuery->whereNull('family_id')
-                            ->whereNotIn(
-                                'name',
-                                Category::query()
-                                    ->where('family_id', $family->id)
-                                    ->select('name'),
-                            );
+                    ->orWhere(function ($globalQuery) use ($familyCategoryNames) {
+                        $globalQuery->whereNull('family_id');
+
+                        if ($familyCategoryNames->isNotEmpty()) {
+                            $globalQuery->whereNotIn('name', $familyCategoryNames->all());
+                        }
                     });
             })
             ->with([
@@ -82,10 +84,23 @@ class CategoryController extends Controller
                             'weight_multiplier',
                         ]);
                 },
-                'commitments.children:id',
             ])
             ->orderBy('id')
             ->get(['id', 'family_id', 'name', 'description', 'icon']);
+
+        $commitmentIds = $categories->flatMap->commitments->pluck('id');
+        $assignments = $commitmentIds->isEmpty()
+            ? collect()
+            : DB::table('child_commitment')
+                ->join('children', 'children.id', '=', 'child_commitment.child_id')
+                ->where('children.family_id', $family->id)
+                ->whereIn('child_commitment.commitment_id', $commitmentIds)
+                ->get([
+                    'child_commitment.commitment_id',
+                    'child_commitment.child_id',
+                    'child_commitment.tp_override',
+                ])
+                ->groupBy('commitment_id');
 
         $categories = $categories
             ->sort(function (Category $left, Category $right) {
@@ -115,23 +130,27 @@ class CategoryController extends Controller
                 'description' => $category->description,
                 'icon' => $category->icon,
                 'is_default' => in_array($category->name, self::DEFAULT_CATEGORY_ORDER, true),
-                'activities' => $category->commitments->map(fn ($commitment) => [
-                    'id' => $commitment->id,
-                    'is_default' => $commitment->family_id === null || $commitment->source_commitment_id !== null,
-                    'title' => $commitment->title,
-                    'description' => $commitment->description,
-                    'default_tp' => $commitment->default_tp,
-                    'suggested_deduction' => $commitment->suggested_deduction,
-                    'weight_multiplier' => $commitment->weight_multiplier,
-                    'child_ids' => $commitment->children->pluck('id')->values(),
-                    'child_tp_overrides' => $commitment->children
-                        ->filter(fn ($child) => $child->pivot->tp_override !== null)
-                        ->map(fn ($child) => [
-                            'child_id' => $child->id,
-                            'tp_override' => (int) $child->pivot->tp_override,
-                        ])
-                        ->values(),
-                ])->values(),
+                'activities' => $category->commitments->map(function ($commitment) use ($assignments) {
+                    $activityAssignments = $assignments->get($commitment->id, collect());
+
+                    return [
+                        'id' => $commitment->id,
+                        'is_default' => $commitment->family_id === null || $commitment->source_commitment_id !== null,
+                        'title' => $commitment->title,
+                        'description' => $commitment->description,
+                        'default_tp' => $commitment->default_tp,
+                        'suggested_deduction' => $commitment->suggested_deduction,
+                        'weight_multiplier' => $commitment->weight_multiplier,
+                        'child_ids' => $activityAssignments->pluck('child_id')->values(),
+                        'child_tp_overrides' => $activityAssignments
+                            ->filter(fn ($assignment) => $assignment->tp_override !== null)
+                            ->map(fn ($assignment) => [
+                                'child_id' => (int) $assignment->child_id,
+                                'tp_override' => (int) $assignment->tp_override,
+                            ])
+                            ->values(),
+                    ];
+                })->values(),
             ])->values(),
         ]);
     }

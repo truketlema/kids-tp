@@ -32,7 +32,9 @@ import { useTheme as useVuetifyTheme } from 'vuetify'
 import ProfileHeader from './components/ProfileHeader.vue'
 import { setAccount, useAccount } from './composables/useAccount.js'
 import { useTheme } from './composables/useTheme.js'
-import { ApiError, clearAuthToken, getCurrentUser } from './services/auth.js'
+import { setChildren } from './composables/useChildren.js'
+import { setUnreadNotificationCount } from './composables/useNotifications.js'
+import { ApiError, clearAuthToken, fetchBootstrap } from './services/auth.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -99,14 +101,15 @@ watch(showAccountHeader, async (shouldShow) => {
 
   if (account.value) {
     profile.value = account.value
-    return
   }
 
   try {
-    const user = await getCurrentUser()
+    const bootstrap = await fetchBootstrap()
     if (request !== profileRequest) return
-    setAccount(user)
-    profile.value = user
+    setAccount(bootstrap.user)
+    setChildren(bootstrap.children)
+    setUnreadNotificationCount(bootstrap.unread_count)
+    profile.value = bootstrap.user
   } catch (error) {
     if (request !== profileRequest) return
     if (error instanceof ApiError && error.status === 401) {
@@ -114,9 +117,11 @@ watch(showAccountHeader, async (shouldShow) => {
       await router.replace({ name: 'login' })
       return
     }
-    profileError.value = error instanceof Error
-      ? error.message
-      : 'Unable to load your account details.'
+    if (!account.value) {
+      profileError.value = error instanceof Error
+        ? error.message
+        : 'Unable to load your account details.'
+    }
   }
 }, { immediate: true })
 </script>

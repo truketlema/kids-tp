@@ -1,16 +1,24 @@
 import { ref } from 'vue'
-import { fetchNotifications, fetchUnreadNotificationCount, getAuthToken } from '../services/auth.js'
+import {
+  fetchNotifications,
+  fetchUnreadNotificationCount,
+  getAuthToken,
+  getBootstrapRequest,
+} from '../services/auth.js'
 
 const unreadCount = ref(0)
 let pendingLoad = null
+let unreadUpdatedAt = 0
 
 export function setUnreadNotificationCount(count) {
   unreadCount.value = Math.max(0, Number(count) || 0)
+  unreadUpdatedAt = Date.now()
 }
 
 export function clearUnreadNotifications() {
   unreadCount.value = 0
   pendingLoad = null
+  unreadUpdatedAt = 0
 }
 
 export async function loadNotificationInbox() {
@@ -38,10 +46,26 @@ export async function loadNotificationInbox() {
   return pendingLoad
 }
 
-export async function refreshUnreadNotifications() {
+export async function refreshUnreadNotifications({ force = false } = {}) {
   if (!getAuthToken()) {
     unreadCount.value = 0
     return 0
+  }
+
+  if (!force) {
+    const pendingBootstrap = getBootstrapRequest()
+    if (pendingBootstrap) {
+      try {
+        await pendingBootstrap
+        return unreadCount.value
+      } catch {
+        // Fall through to the dedicated unread-count request.
+      }
+    }
+
+    if (Date.now() - unreadUpdatedAt < 2_000) {
+      return unreadCount.value
+    }
   }
 
   try {

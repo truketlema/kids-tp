@@ -250,6 +250,7 @@ import {
 } from 'libphonenumber-js'
 import {
   acceptFamilyInvitation,
+  fetchBootstrap,
   getFamilyInvitation,
   registerAccount,
 } from '../services/auth.js'
@@ -379,6 +380,7 @@ async function submitForm() {
     if (!isInvitation.value) {
       markNewFamilyDashboard()
     }
+    fetchBootstrap().catch(() => {})
     await router.replace({ name: 'dashboard' })
   } catch (error) {
     status.value = error instanceof Error

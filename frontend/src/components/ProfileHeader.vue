@@ -142,7 +142,7 @@ function openNotifications(event) {
 }
 
 function handleNotificationsChanged() {
-  refreshUnreadNotifications()
+  refreshUnreadNotifications({ force: true })
 }
 
 function handleAuthCleared() {

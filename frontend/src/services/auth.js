@@ -1,12 +1,14 @@
 import { clearAccount, setAccount } from '../composables/useAccount.js'
-import { clearChildren } from '../composables/useChildren.js'
+import { clearChildren, setChildren } from '../composables/useChildren.js'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
 const TOKEN_STORAGE_KEY = 'kids-tp-token'
+const BOOTSTRAP_STORAGE_KEY = 'kids-tp-bootstrap'
 const API_READ_CACHE_TTL_MS = 15_000
 const apiReadCache = new Map()
 let apiReadCacheVersion = 0
 let currentUserRequest = null
+let bootstrapRequest = null
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -26,9 +28,11 @@ export function clearAuthToken() {
   localStorage.removeItem(TOKEN_STORAGE_KEY)
   sessionStorage.removeItem(TOKEN_STORAGE_KEY)
   currentUserRequest = null
+  bootstrapRequest = null
   clearAccount()
   clearChildren()
   clearApiReadCache()
+  clearCachedBootstrap()
 
   if (hadToken && typeof window !== 'undefined') {
     window.dispatchEvent(new Event('kids-tp:auth-cleared'))
@@ -154,6 +158,7 @@ async function request(
     })
   } else if (method !== 'GET') {
     clearApiReadCache()
+    clearCachedBootstrap()
     if (authenticated) {
       notifyNotificationsChanged()
     }
@@ -185,6 +190,106 @@ export function registerAccount(payload) {
 
 export function loginAccount(payload, remember = false) {
   return authenticate('/login', payload, remember)
+}
+
+function rememberCachedGet(endpoint, data) {
+  const token = getAuthToken()
+  if (!token) {
+    return
+  }
+
+  apiReadCache.set(`${token}:${endpoint}`, {
+    data: structuredClone(data),
+    cachedAt: Date.now(),
+  })
+}
+
+function clearCachedBootstrap() {
+  if (typeof sessionStorage !== 'undefined') {
+    sessionStorage.removeItem(BOOTSTRAP_STORAGE_KEY)
+  }
+}
+
+function persistBootstrap(token, data) {
+  if (typeof sessionStorage === 'undefined') {
+    return
+  }
+
+  sessionStorage.setItem(BOOTSTRAP_STORAGE_KEY, JSON.stringify({
+    token,
+    user: data.user,
+    children: data.children,
+    unread_count: data.unread_count,
+  }))
+}
+
+function applyBootstrap(data, token, { persist = true } = {}) {
+  if (!data?.user || !Array.isArray(data.children)) {
+    return data
+  }
+
+  setAccount(data.user)
+  setChildren(data.children)
+  rememberCachedGet('/user', data.user)
+  rememberCachedGet('/children', { children: data.children })
+
+  if (persist) {
+    persistBootstrap(token, data)
+  }
+
+  return data
+}
+
+export function hydrateCachedSession() {
+  const token = getAuthToken()
+
+  if (!token || typeof sessionStorage === 'undefined') {
+    return null
+  }
+
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(BOOTSTRAP_STORAGE_KEY) || 'null')
+
+    if (!cached || cached.token !== token || !cached.user || !Array.isArray(cached.children)) {
+      return null
+    }
+
+    return applyBootstrap(cached, token, { persist: false })
+  } catch {
+    clearCachedBootstrap()
+    return null
+  }
+}
+
+export function getBootstrapRequest() {
+  return bootstrapRequest
+}
+
+export function fetchBootstrap({ bypassCache = false } = {}) {
+  if (!bypassCache && bootstrapRequest) {
+    return bootstrapRequest
+  }
+
+  const token = getAuthToken()
+  const pending = request('/bootstrap', { authenticated: true, bypassCache })
+    .then((data) => {
+      if (getAuthToken() === token) {
+        applyBootstrap(data, token)
+      }
+
+      return data
+    })
+    .finally(() => {
+      if (bootstrapRequest === pending) {
+        bootstrapRequest = null
+      }
+    })
+
+  if (!bypassCache) {
+    bootstrapRequest = pending
+  }
+
+  return pending
 }
 
 export function getCurrentUser({ bypassCache = false } = {}) {

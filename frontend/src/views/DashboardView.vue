@@ -281,7 +281,7 @@ import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
   clearAuthToken,
-  fetchChildren,
+  fetchBootstrap,
 } from '../services/auth.js'
 
 const avatarOptions = [
@@ -423,15 +423,15 @@ async function loadDashboard({ background = false } = {}) {
   }
 
   try {
-    const childrenResult = await fetchChildren()
+    const bootstrap = await fetchBootstrap()
 
-    if (!Array.isArray(childrenResult.children)) {
+    if (!Array.isArray(bootstrap.children)) {
       throw new Error('The API returned an invalid children list.')
     }
 
-    profile.value = account.value
-    setChildren(childrenResult.children)
-    children.value = childrenResult.children
+    profile.value = bootstrap.user || account.value
+    setChildren(bootstrap.children)
+    children.value = bootstrap.children
   } catch (error) {
     if (await handleExpiredSession(error)) {
       return

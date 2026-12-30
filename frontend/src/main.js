@@ -2,15 +2,19 @@
 import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
-
+import { setUnreadNotificationCount } from './composables/useNotifications.js'
+import { hydrateCachedSession } from './services/auth.js'
 import './assets/styles/variables.css'
 import './assets/styles/global.css'
-
 import 'vuetify/styles'
-
 import { createVuetify } from 'vuetify'
 import { VApp, VIcon } from 'vuetify/components'
 import { mdiSvgIconSet } from './mdiIcons.js'
+
+const cachedSession = hydrateCachedSession()
+if (cachedSession) {
+  setUnreadNotificationCount(cachedSession.unread_count)
+}
 
 const vuetify = createVuetify({
   components: { VApp, VIcon },

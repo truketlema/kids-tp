@@ -36,7 +36,19 @@ RUN composer install \
     --optimize-autoloader
 
 # Enable PHP production configuration
-RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && { \
+        echo 'opcache.enable=1'; \
+        echo 'opcache.memory_consumption=128'; \
+        echo 'opcache.interned_strings_buffer=16'; \
+        echo 'opcache.max_accelerated_files=20000'; \
+        echo 'opcache.validate_timestamps=0'; \
+        echo 'opcache.jit=1255'; \
+        echo 'opcache.jit_buffer_size=64M'; \
+    } > /usr/local/etc/php/conf.d/opcache-kids-tp.ini
+
+ENV CACHE_STORE=file \
+    SESSION_DRIVER=file
 
 # Set Laravel writable directories
 RUN chown -R www-data:www-data storage bootstrap/cache

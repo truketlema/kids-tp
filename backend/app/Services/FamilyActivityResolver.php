@@ -24,39 +24,105 @@ class FamilyActivityResolver
         bool $notify = true,
     ): array {
         return DB::transaction(function () use ($family, $child, $actor, $assignments, $notify) {
-            $results = [];
-            $newlyAssigned = [];
+            $sourceIds = collect($assignments)->pluck('id')->map(fn ($id) => (int) $id)->unique()->values();
+            $sources = Commitment::query()
+                ->with('category')
+                ->lockForUpdate()
+                ->whereIn('id', $sourceIds)
+                ->get()
+                ->keyBy('id');
+
+            $catalogCategories = [];
 
             foreach ($assignments as $assignment) {
-                $source = Commitment::query()
-                    ->with('category')
-                    ->lockForUpdate()
-                    ->find($assignment['id']);
+                $source = $sources->get((int) $assignment['id']);
 
                 if (! $source) {
                     throw new InvalidArgumentException('This activity was not found in your family.');
                 }
 
-                $activity = $this->familyActivity($source, $family);
+                if ($source->family_id === $family->id) {
+                    continue;
+                }
+
+                if ($source->family_id !== null || ! $source->category || $source->category->family_id !== null) {
+                    throw new InvalidArgumentException('This activity was not found in your family.');
+                }
+
+                $catalogCategories[$source->category->id] = $source->category;
+            }
+
+            foreach ($catalogCategories as $category) {
+                $this->familyCategory($category, $family);
+            }
+
+            $familyCopies = Commitment::query()
+                ->where('family_id', $family->id)
+                ->whereIn('source_commitment_id', $sourceIds)
+                ->get()
+                ->keyBy('source_commitment_id');
+
+            $resolved = [];
+
+            foreach ($assignments as $assignment) {
+                $source = $sources->get((int) $assignment['id']);
+                $activity = $source->family_id === $family->id
+                    ? $source
+                    : $familyCopies->get($source->id);
+
+                if (! $activity) {
+                    $activity = $this->familyActivity($source, $family);
+                }
 
                 if (! $activity) {
                     throw new InvalidArgumentException('This activity was not found in your family.');
                 }
 
-                $wasAssigned = $child->commitments()->whereKey($activity->id)->exists();
-                $child->commitments()->syncWithoutDetaching([
-                    $activity->id => ['tp_override' => $assignment['tp_override']],
-                ]);
+                $resolved[] = [
+                    'activity' => $activity,
+                    'tp_override' => (int) $assignment['tp_override'],
+                ];
+            }
+
+            $activityIds = collect($resolved)->pluck('activity.id')->unique()->values();
+            $existingIds = DB::table('child_commitment')
+                ->where('child_id', $child->id)
+                ->whereIn('commitment_id', $activityIds)
+                ->pluck('commitment_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $existingLookup = array_fill_keys($existingIds, true);
+            $upserts = [];
+            $results = [];
+            $newlyAssigned = [];
+
+            foreach ($resolved as $item) {
+                $activity = $item['activity'];
+                $wasAssigned = isset($existingLookup[$activity->id]);
+                $upserts[] = [
+                    'child_id' => $child->id,
+                    'commitment_id' => $activity->id,
+                    'tp_override' => $item['tp_override'],
+                ];
 
                 if (! $wasAssigned) {
                     $newlyAssigned[] = $activity;
+                    $existingLookup[$activity->id] = true;
                 }
 
                 $results[] = [
                     'activity' => $activity,
-                    'tp_override' => (int) $assignment['tp_override'],
+                    'tp_override' => $item['tp_override'],
                     'was_assigned' => $wasAssigned,
                 ];
+            }
+
+            if ($upserts !== []) {
+                DB::table('child_commitment')->upsert(
+                    $upserts,
+                    ['child_id', 'commitment_id'],
+                    ['tp_override'],
+                );
             }
 
             if ($notify && $newlyAssigned !== []) {
@@ -102,20 +168,27 @@ class FamilyActivityResolver
             'icon' => $category->icon,
         ]);
 
-        $category->commitments()
+        $now = now();
+        $rows = $category->commitments()
             ->orderBy('id')
             ->get()
-            ->each(function (Commitment $sourceActivity) use ($familyCategory, $family) {
-                $familyCategory->commitments()->create([
-                    'family_id' => $family->id,
-                    'source_commitment_id' => $sourceActivity->id,
-                    'title' => $sourceActivity->title,
-                    'description' => $sourceActivity->description,
-                    'weight_multiplier' => $sourceActivity->weight_multiplier,
-                    'default_tp' => $sourceActivity->default_tp,
-                    'suggested_deduction' => $sourceActivity->suggested_deduction,
-                ]);
-            });
+            ->map(fn (Commitment $sourceActivity) => [
+                'family_id' => $family->id,
+                'category_id' => $familyCategory->id,
+                'source_commitment_id' => $sourceActivity->id,
+                'title' => $sourceActivity->title,
+                'description' => $sourceActivity->description,
+                'weight_multiplier' => $sourceActivity->weight_multiplier,
+                'default_tp' => $sourceActivity->default_tp,
+                'suggested_deduction' => $sourceActivity->suggested_deduction,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])
+            ->all();
+
+        if ($rows !== []) {
+            Commitment::query()->insert($rows);
+        }
 
         return $familyCategory;
     }

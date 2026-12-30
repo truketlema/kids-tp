@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Family;
 use App\Models\User;
 use App\Notifications\FamilyEventNotification;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class FamilyNotificationService
 {
@@ -57,20 +59,39 @@ class FamilyNotificationService
         string $message,
         array $metadata,
     ): void {
+        $now = now();
+        $rows = [];
+        $payload = json_encode([
+            'event' => $event,
+            'title' => $title,
+            'message' => $message,
+            'metadata' => $metadata,
+        ]);
+
         foreach ($recipients as $recipient) {
             $preferences = array_replace(
                 self::DEFAULT_PREFERENCES,
                 $recipient->notification_preferences ?? [],
             );
 
-            if ($preferences[$event] ?? false) {
-                $recipient->notify(new FamilyEventNotification(
-                    $event,
-                    $title,
-                    $message,
-                    $metadata,
-                ));
+            if (! ($preferences[$event] ?? false)) {
+                continue;
             }
+
+            $rows[] = [
+                'id' => (string) Str::uuid(),
+                'type' => FamilyEventNotification::class,
+                'notifiable_type' => $recipient->getMorphClass(),
+                'notifiable_id' => $recipient->id,
+                'data' => $payload,
+                'read_at' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if ($rows !== []) {
+            DB::table('notifications')->insert($rows);
         }
     }
 }

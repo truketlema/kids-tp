@@ -16,6 +16,9 @@ return Application::configure(basePath: dirname(__DIR__))
     $middleware->redirectGuestsTo(
         fn (Request $request) => null
     );
+    $middleware->alias([
+        'family' => \App\Http\Middleware\LoadAuthenticatedFamily::class,
+    ]);
 })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

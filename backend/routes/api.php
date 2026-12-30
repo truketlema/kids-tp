@@ -18,7 +18,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/invitations/{token}', [FamilyInvitationController::class, 'show']);
 Route::post('/invitations/accept', [FamilyInvitationController::class, 'accept']);
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'family'])->group(function () {
     Route::get('/user', UserController::class);
     Route::patch('/user/profile', [AuthController::class, 'updateProfile'])
         ->middleware('throttle:5,1');

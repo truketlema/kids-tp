@@ -262,6 +262,10 @@ export function fetchNotifications() {
   return request('/notifications', { authenticated: true, bypassCache: true })
 }
 
+export function fetchUnreadNotificationCount() {
+  return request('/notifications/unread-count', { authenticated: true, bypassCache: true })
+}
+
 export function markNotificationRead(notificationId) {
   return request(`/notifications/${encodeURIComponent(notificationId)}/read`, {
     method: 'PATCH',

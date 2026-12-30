@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { fetchNotifications, getAuthToken } from '../services/auth.js'
+import { fetchNotifications, fetchUnreadNotificationCount, getAuthToken } from '../services/auth.js'
 
 const unreadCount = ref(0)
 let pendingLoad = null
@@ -39,8 +39,14 @@ export async function loadNotificationInbox() {
 }
 
 export async function refreshUnreadNotifications() {
+  if (!getAuthToken()) {
+    unreadCount.value = 0
+    return 0
+  }
+
   try {
-    await loadNotificationInbox()
+    const result = await fetchUnreadNotificationCount()
+    setUnreadNotificationCount(result.unread_count)
   } catch {
     return unreadCount.value
   }

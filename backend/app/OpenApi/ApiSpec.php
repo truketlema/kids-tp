@@ -216,6 +216,15 @@ class ApiSpec
     public function updateNotificationPreferences(): void {}
 
     #[OA\Operation\Get(
+        path: '/notifications/unread-count',
+        tags: ['Notifications'],
+        summary: 'Get the unread notification count',
+        security: [new OA\Security\Requirement(scheme: 'bearerAuth')],
+        responses: [new OA\Response(response: 200, description: 'Unread notification count')],
+    )]
+    public function unreadNotificationCount(): void {}
+
+    #[OA\Operation\Get(
         path: '/notifications',
         tags: ['Notifications'],
         summary: 'List recent in-app notifications',

@@ -30,6 +30,7 @@ Route::middleware(['auth:sanctum', 'family'])->group(function () {
     Route::patch('/user/notification-preferences', [AuthController::class, 'updateNotificationPreferences']);
     Route::delete('/user', [AuthController::class, 'destroyAccount'])
         ->middleware('throttle:5,1');
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
     Route::patch('/notifications/{notificationId}/read', [NotificationController::class, 'markRead']);

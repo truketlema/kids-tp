@@ -132,6 +132,11 @@ class AuthenticationDashboardTest extends TestCase
             ->json('activity_id');
 
         $this->withToken($token)
+            ->getJson('/api/notifications/unread-count')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1);
+
+        $this->withToken($token)
             ->getJson('/api/notifications')
             ->assertOk()
             ->assertJsonPath('unread_count', 1)

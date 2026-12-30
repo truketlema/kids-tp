@@ -40,6 +40,13 @@ class AuthenticationDashboardTest extends TestCase
             ->getJson('/api/children')
             ->assertOk()
             ->assertJsonCount(0, 'children');
+
+        $this->withToken($token)
+            ->getJson('/api/bootstrap')
+            ->assertOk()
+            ->assertJsonPath('user.family.family_name', 'Abebe family')
+            ->assertJsonCount(0, 'children')
+            ->assertJsonPath('unread_count', 0);
     }
 
     public function test_parent_name_must_match_to_log_in(): void
@@ -153,6 +160,12 @@ class AuthenticationDashboardTest extends TestCase
             ->getJson('/api/children')
             ->assertOk()
             ->assertJsonPath('children.0.trust_points_balance', 3);
+
+        $this->withToken($token)
+            ->getJson('/api/bootstrap')
+            ->assertOk()
+            ->assertJsonPath('children.0.trust_points_balance', 3)
+            ->assertJsonPath('unread_count', 2);
 
         $this->withToken($token)
             ->getJson('/api/notifications')

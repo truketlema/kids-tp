@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BootstrapController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ChildController;
 use App\Http\Controllers\Api\FamilyController;
@@ -18,7 +19,15 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/invitations/{token}', [FamilyInvitationController::class, 'show']);
 Route::post('/invitations/accept', [FamilyInvitationController::class, 'accept']);
 
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::patch('/notifications/{notificationId}/read', [NotificationController::class, 'markRead']);
+});
+
 Route::middleware(['auth:sanctum', 'family'])->group(function () {
+    Route::get('/bootstrap', BootstrapController::class);
     Route::get('/user', UserController::class);
     Route::patch('/user/profile', [AuthController::class, 'updateProfile'])
         ->middleware('throttle:5,1');
@@ -30,10 +39,6 @@ Route::middleware(['auth:sanctum', 'family'])->group(function () {
     Route::patch('/user/notification-preferences', [AuthController::class, 'updateNotificationPreferences']);
     Route::delete('/user', [AuthController::class, 'destroyAccount'])
         ->middleware('throttle:5,1');
-    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
-    Route::get('/notifications', [NotificationController::class, 'index']);
-    Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
-    Route::patch('/notifications/{notificationId}/read', [NotificationController::class, 'markRead']);
 
     Route::patch('/family', [FamilyController::class, 'update']);
     Route::post('/family/invitations', [FamilyInvitationController::class, 'store']);

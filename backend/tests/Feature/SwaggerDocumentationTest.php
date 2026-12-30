@@ -22,6 +22,7 @@ class SwaggerDocumentationTest extends TestCase
                     '/register' => ['post'],
                     '/login' => ['post'],
                     '/user' => ['get'],
+                    '/bootstrap' => ['get'],
                     '/notifications/unread-count' => ['get'],
                     '/categories' => ['get', 'post'],
                     '/categories/{categoryId}' => ['delete'],

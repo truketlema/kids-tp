@@ -89,6 +89,19 @@ class ApiSpec
     )]
     public function user(): void {}
 
+    #[OA\Operation\Get(
+        path: '/bootstrap',
+        tags: ['Account'],
+        summary: 'Load the signed-in parent, children, and unread notification count',
+        security: [new OA\Security\Requirement(scheme: 'bearerAuth')],
+        responses: [
+            new OA\Response(response: 200, description: 'Account bootstrap payload'),
+            new OA\Response(response: 401, description: 'Unauthenticated or invalid token'),
+            new OA\Response(response: 409, description: 'Account is not associated with a family'),
+        ],
+    )]
+    public function bootstrap(): void {}
+
     #[OA\Operation\Patch(
         path: '/user/profile',
         tags: ['Account'],

@@ -54,6 +54,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Update Last Used Timestamp
+    |--------------------------------------------------------------------------
+    |
+    | Sanctum can record last_used_at on every authenticated request. That
+    | extra write is skipped here so API calls stay read-mostly.
+    |
+    */
+
+    'last_used_at' => false,
+
+    /*
+    |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------
     |

@@ -50,6 +50,11 @@ RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
 ENV CACHE_STORE=file \
     SESSION_DRIVER=file
 
+# Official FrankenPHP sets cap_net_bind_service on the binary. Render drops
+# container capabilities, so exec then fails with "Operation not permitted".
+# The API listens on Render's unprivileged $PORT, so the capability is unused.
+RUN setcap -r /usr/local/bin/frankenphp
+
 # Set Laravel writable directories
 RUN chown -R www-data:www-data storage bootstrap/cache
 

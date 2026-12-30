@@ -93,21 +93,25 @@ class LedgerController extends Controller
             ],
         ]);
 
-        $entries = Ledger::query()
-            ->whereHas('child', fn ($query) => $query->where('family_id', $family->id))
-            ->when(
-                isset($validated['type']),
-                fn ($query) => $query->where('type', $validated['type']),
-            )
-            ->when(
-                isset($validated['child_id']),
-                fn ($query) => $query->where('child_id', $validated['child_id']),
-            )
-            ->with(['child:id,name,avatar', 'commitment.category', 'recordedBy:id,name'])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(100)
-            ->get();
+        $childIds = $family->children()->pluck('id');
+
+        $entries = $childIds->isEmpty()
+            ? collect()
+            : Ledger::query()
+                ->whereIn('child_id', $childIds)
+                ->when(
+                    isset($validated['type']),
+                    fn ($query) => $query->where('type', $validated['type']),
+                )
+                ->when(
+                    isset($validated['child_id']),
+                    fn ($query) => $query->where('child_id', $validated['child_id']),
+                )
+                ->with(['child:id,name,avatar', 'commitment.category', 'recordedBy:id,name'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->limit(100)
+                ->get();
 
         return response()->json([
             'ledger' => $entries->map(fn (Ledger $entry) => $this->serializeEntry($entry)),
@@ -146,17 +150,7 @@ class LedgerController extends Controller
             $commitment = null;
 
             if (in_array($type, ['earning', 'deduction'], true)) {
-                $commitment = Commitment::query()
-                    ->whereKey($validated['commitment_id'])
-                    ->where(function ($query) use ($family) {
-                        $query->whereNull('family_id')
-                            ->orWhere('family_id', $family->id);
-                    })
-                    ->whereHas('category', function ($query) use ($family) {
-                        $query->whereNull('family_id')
-                            ->orWhere('family_id', $family->id);
-                    })
-                    ->first();
+                $commitment = $this->findFamilyCommitment($family->id, (int) $validated['commitment_id']);
 
                 if (! $commitment) {
                     return response()->json([
@@ -164,18 +158,16 @@ class LedgerController extends Controller
                     ], 404);
                 }
 
-                $childAssignment = $commitment->children()
-                    ->whereKey($child->id)
-                    ->first();
+                $assignment = $this->findChildAssignment($child->id, $commitment->id);
 
-                if (! $childAssignment) {
+                if (! $assignment) {
                     return response()->json([
                         'message' => 'This activity is not assigned to this child.',
                     ], 422);
                 }
 
                 $defaultReward = (int) (
-                    $childAssignment?->pivot->tp_override ?? $commitment->default_tp
+                    $assignment->tp_override ?? $commitment->default_tp
                 );
                 $amount = (int) ($validated['tp_amount'] ?? (
                     $type === 'earning' ? $defaultReward : $commitment->suggested_deduction
@@ -222,18 +214,21 @@ class LedgerController extends Controller
                 ], 422);
             }
 
-            $entry = DB::transaction(function () use ($amount, $child, $commitment, $family, $request, $type, $validated) {
-                return $child->ledgers()->create([
-                    'recorded_by' => $request->user()->id,
-                    'commitment_id' => $commitment?->id,
-                    'type' => $type,
-                    'tp_amount' => $amount,
-                    'conversion_rate_snapshot' => $family->conversion_rate,
-                    'remarks' => $validated['remarks'] ?? null,
-                ]);
-            });
+            $entry = $child->ledgers()->create([
+                'recorded_by' => $request->user()->id,
+                'commitment_id' => $commitment?->id,
+                'type' => $type,
+                'tp_amount' => $amount,
+                'conversion_rate_snapshot' => $family->conversion_rate,
+                'remarks' => $validated['remarks'] ?? null,
+            ]);
 
-            $entry->load(['child:id,name,avatar', 'commitment.category', 'recordedBy:id,name']);
+            $entry->setRelation('child', $child);
+            $entry->setRelation('recordedBy', $request->user());
+            if ($commitment) {
+                $commitment->loadMissing('category');
+                $entry->setRelation('commitment', $commitment);
+            }
             app(FamilyNotificationService::class)->notifyFamilyParents(
                 $family,
                 $request->user(),
@@ -277,20 +272,29 @@ class LedgerController extends Controller
                 ->where('created_at', '>=', now()->startOfDay())
                 ->sum('tp_amount'));
             $deductionCap = (int) $family->daily_deduction_cap;
+            $commitmentIds = collect($validated['entries'])->pluck('commitment_id')->unique()->values();
+            $commitments = Commitment::query()
+                ->with('category')
+                ->whereIn('id', $commitmentIds)
+                ->where(function ($query) use ($family) {
+                    $query->whereNull('family_id')
+                        ->orWhere('family_id', $family->id);
+                })
+                ->whereHas('category', function ($query) use ($family) {
+                    $query->whereNull('family_id')
+                        ->orWhere('family_id', $family->id);
+                })
+                ->get()
+                ->keyBy('id');
+            $assignments = DB::table('child_commitment')
+                ->where('child_id', $child->id)
+                ->whereIn('commitment_id', $commitmentIds)
+                ->get()
+                ->keyBy('commitment_id');
 
             foreach ($validated['entries'] as $index => $entryInput) {
                 $type = $entryInput['type'];
-                $commitment = Commitment::query()
-                    ->whereKey($entryInput['commitment_id'])
-                    ->where(function ($query) use ($family) {
-                        $query->whereNull('family_id')
-                            ->orWhere('family_id', $family->id);
-                    })
-                    ->whereHas('category', function ($query) use ($family) {
-                        $query->whereNull('family_id')
-                            ->orWhere('family_id', $family->id);
-                    })
-                    ->first();
+                $commitment = $commitments->get($entryInput['commitment_id']);
 
                 if (! $commitment) {
                     return response()->json([
@@ -298,18 +302,16 @@ class LedgerController extends Controller
                     ], 404);
                 }
 
-                $childAssignment = $commitment->children()
-                    ->whereKey($child->id)
-                    ->first();
+                $assignment = $assignments->get($commitment->id);
 
-                if (! $childAssignment) {
+                if (! $assignment) {
                     return response()->json([
                         'message' => 'This activity is not assigned to this child.',
                     ], 422);
                 }
 
                 $defaultReward = (int) (
-                    $childAssignment->pivot->tp_override ?? $commitment->default_tp
+                    $assignment->tp_override ?? $commitment->default_tp
                 );
                 $amount = (int) ($entryInput['tp_amount'] ?? (
                     $type === 'earning' ? $defaultReward : $commitment->suggested_deduction
@@ -344,7 +346,9 @@ class LedgerController extends Controller
                     'conversion_rate_snapshot' => $family->conversion_rate,
                     'remarks' => $validated['remarks'] ?? null,
                 ]);
-                $entry->load(['child:id,name,avatar', 'commitment.category', 'recordedBy:id,name']);
+                $entry->setRelation('child', $child);
+                $entry->setRelation('recordedBy', $request->user());
+                $entry->setRelation('commitment', $commitment);
                 $created[] = $this->serializeEntry($entry);
             }
 
@@ -364,6 +368,30 @@ class LedgerController extends Controller
                 'current_balance' => (int) $child->ledgers()->sum('tp_amount'),
             ], 201);
         });
+    }
+
+    private function findFamilyCommitment(int $familyId, int $commitmentId): ?Commitment
+    {
+        return Commitment::query()
+            ->with('category')
+            ->whereKey($commitmentId)
+            ->where(function ($query) use ($familyId) {
+                $query->whereNull('family_id')
+                    ->orWhere('family_id', $familyId);
+            })
+            ->whereHas('category', function ($query) use ($familyId) {
+                $query->whereNull('family_id')
+                    ->orWhere('family_id', $familyId);
+            })
+            ->first();
+    }
+
+    private function findChildAssignment(int $childId, int $commitmentId): ?object
+    {
+        return DB::table('child_commitment')
+            ->where('child_id', $childId)
+            ->where('commitment_id', $commitmentId)
+            ->first();
     }
 
     private function serializeEntry(Ledger $entry): array

@@ -5,17 +5,13 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ChildController;
 use App\Http\Controllers\Api\FamilyController;
 use App\Http\Controllers\Api\FamilyInvitationController;
+use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\LedgerController;
 use App\Http\Controllers\Api\NotificationController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/health', function () {
-    return response()->json([
-        'status' => 'ok',
-        'message' => 'Kids TP API is running',
-    ]);
-});
+Route::get('/health', HealthController::class);
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -23,9 +19,7 @@ Route::get('/invitations/{token}', [FamilyInvitationController::class, 'show']);
 Route::post('/invitations/accept', [FamilyInvitationController::class, 'accept']);
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/user', function (Request $request) {
-        return $request->user()->load('family.users:id,family_id,name,email,phone');
-    });
+    Route::get('/user', UserController::class);
     Route::patch('/user/profile', [AuthController::class, 'updateProfile'])
         ->middleware('throttle:5,1');
     Route::post('/user/email/verify', [AuthController::class, 'verifyEmailChange'])

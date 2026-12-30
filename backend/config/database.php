@@ -61,6 +61,7 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? [
                 PDO::ATTR_PERSISTENT => true,
+                PDO::ATTR_EMULATE_PREPARES => true,
                 PDO::MYSQL_ATTR_SSL_CAPATH => '/etc/ssl/certs/',
                 PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => true,
                 ] : [],

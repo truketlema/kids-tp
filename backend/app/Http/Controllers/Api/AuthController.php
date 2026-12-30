@@ -49,6 +49,8 @@ class AuthController extends Controller
             ]);
 
             $token = $user->createToken('kids-tp')->plainTextToken;
+            $family->refresh();
+            $user->setRelation('family', $family->load('users:id,family_id,name,email,phone'));
 
             return [
                 'user' => $user,
@@ -75,6 +77,7 @@ class AuthController extends Controller
 
         $identifier = $validated['email'];
         $user = User::query()
+            ->with(['family.users:id,family_id,name,email,phone'])
             ->where(function ($query) use ($identifier) {
                 $query->where('email', $identifier)
                     ->orWhere('username', $identifier);

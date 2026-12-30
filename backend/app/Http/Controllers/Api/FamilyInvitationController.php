@@ -157,7 +157,7 @@ class FamilyInvitationController extends Controller
 
         return response()->json([
             'message' => 'You joined the family successfully.',
-            'user' => $result['user']->load('family'),
+            'user' => $result['user']->load('family.users:id,family_id,name,email,phone'),
             'token' => $result['token'],
         ], 201);
     }

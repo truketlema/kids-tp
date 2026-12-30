@@ -70,7 +70,7 @@ class ApiSpec
             ))],
         ),
         responses: [
-            new OA\Response(response: 200, description: 'Login succeeded; returns the user and bearer token'),
+            new OA\Response(response: 200, description: 'Login succeeded; returns the user, family, and bearer token'),
             new OA\Response(response: 401, description: 'Credentials did not match'),
             new OA\Response(response: 422, description: 'Validation failed'),
         ],

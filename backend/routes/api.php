@@ -19,14 +19,14 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/invitations/{token}', [FamilyInvitationController::class, 'show']);
 Route::post('/invitations/accept', [FamilyInvitationController::class, 'accept']);
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'api.cache'])->group(function () {
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead']);
     Route::patch('/notifications/{notificationId}/read', [NotificationController::class, 'markRead']);
 });
 
-Route::middleware(['auth:sanctum', 'family'])->group(function () {
+Route::middleware(['auth:sanctum', 'family', 'api.cache'])->group(function () {
     Route::get('/bootstrap', BootstrapController::class);
     Route::get('/user', UserController::class);
     Route::patch('/user/profile', [AuthController::class, 'updateProfile'])

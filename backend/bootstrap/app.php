@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     );
     $middleware->alias([
         'family' => \App\Http\Middleware\LoadAuthenticatedFamily::class,
+        'api.cache' => \App\Http\Middleware\CacheAuthenticatedApiReads::class,
     ]);
 })
     ->withExceptions(function (Exceptions $exceptions): void {

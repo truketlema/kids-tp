@@ -312,8 +312,8 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ensureAccount } from '../composables/useAccount.js'
-import { setChildren } from '../composables/useChildren.js'
+import { ensureAccount, useAccount } from '../composables/useAccount.js'
+import { setChildren, useChildren } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
@@ -339,9 +339,11 @@ const avatarIcons = {
   star: 'mdi-star-outline',
 }
 const router = useRouter()
-const profile = ref(null)
-const children = ref([])
-const isLoading = ref(true)
+const { account } = useAccount()
+const { children: sharedChildren } = useChildren()
+const profile = ref(account.value)
+const children = ref(Array.isArray(sharedChildren.value) ? sharedChildren.value : [])
+const isLoading = ref(!profile.value || !Array.isArray(sharedChildren.value))
 const loadError = ref('')
 const notice = ref('')
 const actionError = ref('')
@@ -549,9 +551,19 @@ async function sendInvitation() {
 }
 
 async function loadFamily({ background = false } = {}) {
-  const hasExistingData = Boolean(profile.value)
+  if (account.value) {
+    profile.value = account.value
+  }
 
-  if (!background || !hasExistingData) {
+  if (Array.isArray(sharedChildren.value)) {
+    children.value = sharedChildren.value
+  }
+
+  const hasExistingData = Boolean(profile.value) && Array.isArray(sharedChildren.value)
+
+  if (!background && hasExistingData) {
+    isLoading.value = false
+  } else if (!background || !hasExistingData) {
     isLoading.value = true
   }
 

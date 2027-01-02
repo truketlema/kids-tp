@@ -676,7 +676,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ActivityEditorFields from '../components/ActivityEditorFields.vue'
-import { setChildren } from '../composables/useChildren.js'
+import { setChildren, useChildren } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
@@ -708,8 +708,9 @@ const categoryIconOptions = [
 ]
 const router = useRouter()
 const route = useRoute()
+const { children: sharedChildren } = useChildren()
 const categories = ref([])
-const familyChildren = ref([])
+const familyChildren = ref(Array.isArray(sharedChildren.value) ? sharedChildren.value : [])
 const expandedCategoryIds = ref([])
 const expandedAssignedCategoryIds = ref([])
 const expandedAssignmentCategoryIds = ref([])
@@ -1261,7 +1262,11 @@ let activitiesLoaded = false
 async function loadActivities(showLoading = true, background = false) {
   const hasExistingData = activitiesLoaded
 
-  if (showLoading) {
+  if (Array.isArray(sharedChildren.value) && familyChildren.value.length === 0) {
+    familyChildren.value = sharedChildren.value
+  }
+
+  if (showLoading && !hasExistingData) {
     isLoading.value = true
   }
   loadError.value = ''

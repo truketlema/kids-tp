@@ -181,6 +181,10 @@ async function authenticate(endpoint, payload, remember = true) {
   const storage = remember ? localStorage : sessionStorage
   storage.setItem(TOKEN_STORAGE_KEY, data.token)
 
+  if (data.user && Array.isArray(data.children)) {
+    applyBootstrap(data, data.token)
+  }
+
   return data
 }
 

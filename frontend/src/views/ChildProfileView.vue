@@ -241,7 +241,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ensureAccount } from '../composables/useAccount.js'
-import { removeChildFromList, takeNewChildProfile } from '../composables/useChildren.js'
+import { removeChildFromList, takeNewChildProfile, useChildren } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   ApiError,
@@ -262,8 +262,12 @@ const avatarIcons = {
 }
 const route = useRoute()
 const router = useRouter()
+const { children: sharedChildren } = useChildren()
+const cachedChild = Array.isArray(sharedChildren.value)
+  ? sharedChildren.value.find((item) => String(item.id) === String(route.params.childId)) || null
+  : null
 const profile = ref(null)
-const child = ref(null)
+const child = ref(cachedChild)
 const ledgerSummary = ref({ current_balance: 0, earned_this_week: 0, earned_this_month: 0, deducted_this_week: 0 })
 const pointEntries = ref([])
 const activePointFilter = ref('all')
@@ -274,7 +278,7 @@ const pointFilters = [
   { value: 'bonus', label: 'Bonus' },
   { value: 'adjustment', label: 'Adjustment' },
 ]
-const isLoading = ref(true)
+const isLoading = ref(!cachedChild)
 const loadError = ref('')
 const childActionError = ref('')
 const isEditingChild = ref(false)
@@ -489,7 +493,9 @@ async function loadChildProfile({ background = false } = {}) {
     return
   }
 
-  if (!background || !hasExistingData) {
+  if (!background && child.value) {
+    isLoading.value = false
+  } else if (!background || !hasExistingData) {
     isLoading.value = true
   }
 

@@ -69,7 +69,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageActivation } from '../composables/usePageActivation.js'
-import { setChildren } from '../composables/useChildren.js'
+import { setChildren, useChildren } from '../composables/useChildren.js'
 import {
   ApiError,
   clearAuthToken,
@@ -79,7 +79,8 @@ import {
 
 const route = useRoute()
 const router = useRouter()
-const children = ref([])
+const { children: sharedChildren } = useChildren()
+const children = ref(Array.isArray(sharedChildren.value) ? sharedChildren.value : [])
 const entries = ref([])
 const isLoading = ref(true)
 const loadError = ref('')
@@ -135,10 +136,15 @@ async function loadHistory({ background = false } = {}) {
 
   loadError.value = ''
   try {
-    const [result, childData] = await Promise.all([
-      fetchFamilyLedger({ childId: route.query.child_id }),
-      fetchChildren(),
-    ])
+    if (Array.isArray(sharedChildren.value)) {
+      children.value = sharedChildren.value
+    }
+
+    const ledgerRequest = fetchFamilyLedger({ childId: route.query.child_id })
+    const childrenRequest = Array.isArray(sharedChildren.value)
+      ? Promise.resolve({ children: sharedChildren.value })
+      : fetchChildren()
+    const [result, childData] = await Promise.all([ledgerRequest, childrenRequest])
     entries.value = result.ledger
     setChildren(childData.children)
     children.value = childData.children

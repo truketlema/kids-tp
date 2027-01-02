@@ -222,6 +222,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ensureAccount } from '../composables/useAccount.js'
+import { useChildren } from '../composables/useChildren.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import {
   addLedgerEntries,
@@ -233,8 +234,12 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const { children: sharedChildren } = useChildren()
 const childId = computed(() => String(route.params.childId))
-const child = ref(null)
+const cachedChild = Array.isArray(sharedChildren.value)
+  ? sharedChildren.value.find((item) => String(item.id) === String(route.params.childId)) || null
+  : null
+const child = ref(cachedChild)
 const profile = ref(null)
 const categories = ref([])
 const summary = ref({ current_balance: 0, deducted_today: 0 })

@@ -376,8 +376,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ensureAccount } from '../composables/useAccount.js'
-import { setChildren } from '../composables/useChildren.js'
+import { ensureAccount, useAccount } from '../composables/useAccount.js'
+import { setChildren, useChildren } from '../composables/useChildren.js'
 import { loadNotificationInbox, setUnreadNotificationCount } from '../composables/useNotifications.js'
 import { usePageActivation } from '../composables/usePageActivation.js'
 import { useSignOut } from '../composables/useSignOut.js'
@@ -481,9 +481,11 @@ const defaultNotificationPreferences = {
 const route = useRoute()
 const router = useRouter()
 const { signOut } = useSignOut()
-const profile = ref(null)
-const children = ref([])
-const isLoading = ref(true)
+const { account } = useAccount()
+const { children: sharedChildren } = useChildren()
+const profile = ref(account.value)
+const children = ref(Array.isArray(sharedChildren.value) ? sharedChildren.value : [])
+const isLoading = ref(!profile.value || !Array.isArray(sharedChildren.value))
 const loadError = ref('')
 const notice = ref('')
 const activeDialog = ref('')
@@ -792,9 +794,19 @@ function formatNotificationDate(value) {
 }
 
 async function loadProfile({ background = false } = {}) {
-  const hasExistingData = Boolean(profile.value)
+  if (account.value) {
+    profile.value = account.value
+  }
 
-  if (!background || !hasExistingData) {
+  if (Array.isArray(sharedChildren.value)) {
+    children.value = sharedChildren.value
+  }
+
+  const hasExistingData = Boolean(profile.value) && Array.isArray(sharedChildren.value)
+
+  if (!background && hasExistingData) {
+    isLoading.value = false
+  } else if (!background || !hasExistingData) {
     isLoading.value = true
   }
 

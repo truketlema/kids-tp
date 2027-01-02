@@ -248,6 +248,7 @@ import {
   getCountryCallingCode,
   parsePhoneNumberFromString,
 } from 'libphonenumber-js'
+import { setUnreadNotificationCount } from '../composables/useNotifications.js'
 import {
   acceptFamilyInvitation,
   fetchBootstrap,
@@ -380,7 +381,11 @@ async function submitForm() {
     if (!isInvitation.value) {
       markNewFamilyDashboard()
     }
-    fetchBootstrap().catch(() => {})
+    if (typeof result.unread_count === 'number') {
+      setUnreadNotificationCount(result.unread_count)
+    } else {
+      fetchBootstrap().catch(() => {})
+    }
     await router.replace({ name: 'dashboard' })
   } catch (error) {
     status.value = error instanceof Error

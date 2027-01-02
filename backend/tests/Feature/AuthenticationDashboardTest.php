@@ -28,7 +28,9 @@ class AuthenticationDashboardTest extends TestCase
 
         $login->assertJsonPath('user.family.family_name', 'Abebe family')
             ->assertJsonPath('user.family.conversion_rate', 10)
-            ->assertJsonPath('user.family.users.0.name', 'Selam Tesfaye');
+            ->assertJsonPath('user.family.users.0.name', 'Selam Tesfaye')
+            ->assertJsonCount(0, 'children')
+            ->assertJsonPath('unread_count', 0);
 
         $this->withToken($token)
             ->getJson('/api/user')

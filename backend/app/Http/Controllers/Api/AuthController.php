@@ -7,6 +7,7 @@ use App\Mail\EmailChangeVerificationMail;
 use App\Models\Family;
 use App\Models\Ledger;
 use App\Models\User;
+use App\Services\FamilyBootstrap;
 use App\Services\FamilyNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -61,9 +62,9 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Registration successful.',
-            'user' => $result['user'],
             'family' => $result['family'],
             'token' => $result['token'],
+            ...FamilyBootstrap::payload($result['user']),
         ], 201);
     }
 
@@ -98,8 +99,8 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Login successful.',
-            'user' => $user,
             'token' => $token,
+            ...FamilyBootstrap::payload($user),
         ]);
     }
 
@@ -213,6 +214,7 @@ class AuthController extends Controller
         $user->password = $validated['password'];
         $user->save();
         $currentTokenId = $user->currentAccessToken()?->getKey();
+        \App\Models\PersonalAccessToken::forgetCachedTokensForUser($user);
         $user->tokens()
             ->when(
                 $currentTokenId,
@@ -284,6 +286,7 @@ class AuthController extends Controller
                 : collect();
             $hasOtherParents = $otherParents->isNotEmpty();
 
+            \App\Models\PersonalAccessToken::forgetCachedTokensForUser($user);
             $user->tokens()->delete();
             $user->notifications()->delete();
             DB::table('password_reset_tokens')

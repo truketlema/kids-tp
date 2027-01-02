@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\FamilyInvitationMail;
 use App\Models\FamilyInvitation;
 use App\Models\User;
+use App\Services\FamilyBootstrap;
 use App\Services\FamilyNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -157,8 +158,8 @@ class FamilyInvitationController extends Controller
 
         return response()->json([
             'message' => 'You joined the family successfully.',
-            'user' => $result['user']->load('family.users:id,family_id,name,email,phone'),
             'token' => $result['token'],
+            ...FamilyBootstrap::payload($result['user']),
         ], 201);
     }
 }

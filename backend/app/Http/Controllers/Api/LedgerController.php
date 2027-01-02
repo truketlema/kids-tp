@@ -26,10 +26,10 @@ class LedgerController extends Controller
             ], $family ? 404 : 409);
         }
 
-        $ledger = $child->ledgers()
-            ->with(['commitment.category', 'recordedBy:id,name'])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+        $ledger = $this->joinedLedgerQuery()
+            ->where('ledgers.child_id', $child->id)
+            ->orderByDesc('ledgers.created_at')
+            ->orderByDesc('ledgers.id')
             ->limit(50)
             ->get();
 
@@ -68,7 +68,7 @@ class LedgerController extends Controller
                 'deducted_today' => abs((int) ($totals->deducted_today ?? 0)),
                 'monthly_savings_goal' => (int) $child->monthly_savings_goal,
             ],
-            'ledger' => $ledger->map(fn (Ledger $entry) => $this->serializeEntry($entry)),
+            'ledger' => $ledger->map(fn ($entry) => $this->serializeJoinedEntry($entry, $child->name, $child->avatar)),
         ]);
     }
 
@@ -92,28 +92,28 @@ class LedgerController extends Controller
             ],
         ]);
 
-        $childIds = $family->children()->pluck('id');
-
-        $entries = $childIds->isEmpty()
-            ? collect()
-            : Ledger::query()
-                ->whereIn('child_id', $childIds)
-                ->when(
-                    isset($validated['type']),
-                    fn ($query) => $query->where('type', $validated['type']),
-                )
-                ->when(
-                    isset($validated['child_id']),
-                    fn ($query) => $query->where('child_id', $validated['child_id']),
-                )
-                ->with(['child:id,name,avatar', 'commitment.category', 'recordedBy:id,name'])
-                ->orderByDesc('created_at')
-                ->orderByDesc('id')
-                ->limit(100)
-                ->get();
+        $entries = $this->joinedLedgerQuery()
+            ->join('children', 'children.id', '=', 'ledgers.child_id')
+            ->addSelect([
+                'children.name as child_name',
+                'children.avatar as child_avatar',
+            ])
+            ->where('children.family_id', $family->id)
+            ->when(
+                isset($validated['type']),
+                fn ($query) => $query->where('ledgers.type', $validated['type']),
+            )
+            ->when(
+                isset($validated['child_id']),
+                fn ($query) => $query->where('ledgers.child_id', $validated['child_id']),
+            )
+            ->orderByDesc('ledgers.created_at')
+            ->orderByDesc('ledgers.id')
+            ->limit(100)
+            ->get();
 
         return response()->json([
-            'ledger' => $entries->map(fn (Ledger $entry) => $this->serializeEntry($entry)),
+            'ledger' => $entries->map(fn ($entry) => $this->serializeJoinedEntry($entry)),
         ]);
     }
 
@@ -411,6 +411,48 @@ class LedgerController extends Controller
             'activity' => $entry->commitment ? [
                 'title' => $entry->commitment->title,
                 'category' => $entry->commitment->category?->name,
+            ] : null,
+        ];
+    }
+
+    private function joinedLedgerQuery()
+    {
+        return DB::table('ledgers')
+            ->leftJoin('commitments', 'commitments.id', '=', 'ledgers.commitment_id')
+            ->leftJoin('categories', 'categories.id', '=', 'commitments.category_id')
+            ->leftJoin('users', 'users.id', '=', 'ledgers.recorded_by')
+            ->select([
+                'ledgers.id',
+                'ledgers.child_id',
+                'ledgers.type',
+                'ledgers.tp_amount',
+                'ledgers.conversion_rate_snapshot',
+                'ledgers.remarks',
+                'ledgers.created_at',
+                'commitments.title as activity_title',
+                'categories.name as activity_category',
+                'users.name as recorded_by_name',
+            ]);
+    }
+
+    private function serializeJoinedEntry(object $entry, ?string $childName = null, ?string $childAvatar = null): array
+    {
+        return [
+            'id' => $entry->id,
+            'child_id' => $entry->child_id,
+            'child_name' => $childName ?? ($entry->child_name ?? null),
+            'child_avatar' => $childAvatar ?? ($entry->child_avatar ?? null),
+            'type' => $entry->type,
+            'tp_amount' => (int) $entry->tp_amount,
+            'conversion_rate_snapshot' => (float) $entry->conversion_rate_snapshot,
+            'remarks' => $entry->remarks,
+            'created_at' => $entry->created_at
+                ? \Illuminate\Support\Carbon::parse($entry->created_at)->toISOString()
+                : null,
+            'recorded_by' => $entry->recorded_by_name,
+            'activity' => $entry->activity_title ? [
+                'title' => $entry->activity_title,
+                'category' => $entry->activity_category,
             ] : null,
         ];
     }

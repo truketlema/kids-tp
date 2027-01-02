@@ -50,20 +50,10 @@ class CategoryController extends Controller
             ], 409);
         }
 
-        $familyCategoryNames = Category::query()
-            ->where('family_id', $family->id)
-            ->pluck('name');
-
         $categories = Category::query()
-            ->where(function ($query) use ($family, $familyCategoryNames) {
+            ->where(function ($query) use ($family) {
                 $query->where('family_id', $family->id)
-                    ->orWhere(function ($globalQuery) use ($familyCategoryNames) {
-                        $globalQuery->whereNull('family_id');
-
-                        if ($familyCategoryNames->isNotEmpty()) {
-                            $globalQuery->whereNotIn('name', $familyCategoryNames->all());
-                        }
-                    });
+                    ->orWhereNull('family_id');
             })
             ->with([
                 'commitments' => function ($query) use ($family) {
@@ -87,6 +77,21 @@ class CategoryController extends Controller
             ])
             ->orderBy('id')
             ->get(['id', 'family_id', 'name', 'description', 'icon']);
+
+        $familyCategoryNames = $categories
+            ->where('family_id', $family->id)
+            ->pluck('name');
+
+        $categories = $categories
+            ->filter(function (Category $category) use ($family, $familyCategoryNames) {
+                if ((int) $category->family_id === (int) $family->id) {
+                    return true;
+                }
+
+                return $category->family_id === null
+                    && ! $familyCategoryNames->contains($category->name);
+            })
+            ->values();
 
         $commitmentIds = $categories->flatMap->commitments->pluck('id');
         $assignments = $commitmentIds->isEmpty()
